@@ -250,6 +250,84 @@
             color: #667eea;
         }
         
+        .split-bill-section {
+            margin-top: 16px;
+            padding-top: 16px;
+            border-top: 2px solid #f0f0f0;
+        }
+        
+        .split-bill-btn {
+            width: 100%;
+            padding: 12px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .split-bill-btn:hover {
+            background: #5568d3;
+        }
+        
+        .person-row {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 8px;
+            align-items: start;
+        }
+        
+        .person-field label {
+            display: block;
+            font-size: 10px;
+            color: #888;
+            margin-bottom: 2px;
+            font-weight: 600;
+        }
+        
+        .person-field input[type="text"] {
+            padding: 7px 6px 7px 18px;
+            font-size: 13px;
+            border-radius: 6px;
+        }
+        
+        .person-field .currency-symbol {
+            font-size: 12px;
+            left: 6px;
+        }
+        
+        .person-name-input {
+            padding: 7px 8px !important;
+        }
+        
+        .owing-input {
+            background: #f8f9fa;
+            color: #333;
+            font-weight: 600;
+        }
+        
+        .person-error {
+            font-size: 10px;
+            margin-top: 2px;
+        }
+        
+        .add-person-btn {
+            width: 100%;
+            padding: 8px;
+            background: #f0f4ff;
+            color: #667eea;
+            border: 1px dashed #667eea;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+        
         @media (max-width: 400px) {
             .container {
                 padding: 16px;
@@ -257,6 +335,12 @@
             h1 {
                 font-size: 20px;
                 margin-bottom: 14px;
+            }
+            .person-row {
+                grid-template-columns: 1fr 1fr;
+            }
+            .person-name-field {
+                grid-column: 1 / -1;
             }
         }
     </style>
@@ -344,6 +428,14 @@
         </div>
         
         <div class="difference-display" id="differenceDisplay"></div>
+        
+        <div class="split-bill-section">
+            <button id="splitBillBtn" class="split-bill-btn">Split Bill</button>
+            <div id="splitBillContent" style="display: none; margin-top: 12px;">
+                <div id="personsContainer"></div>
+                <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
+            </div>
+        </div>
     </div>
     
     <script>
@@ -516,6 +608,7 @@
                 totalInput.value = '';
                 clearTips();
                 updateCustomTipInfo();
+                updateAmountOwing();
                 isCalculating = false;
                 return;
             }
@@ -526,6 +619,7 @@
             
             updateTips(subtotal);
             updateCustomTipInfo();
+            updateAmountOwing();
             isCalculating = false;
         }
         
@@ -549,6 +643,7 @@
                 subtotalInput.value = '';
                 clearTips();
                 updateCustomTipInfo();
+                updateAmountOwing();
                 isCalculating = false;
                 return;
             }
@@ -559,6 +654,7 @@
             
             updateTips(subtotal);
             updateCustomTipInfo();
+            updateAmountOwing();
             isCalculating = false;
         }
         
@@ -575,6 +671,104 @@
             setError(customTipInput, customTipError, null);
             updateCustomTipInfo();
         }
+        
+        let personCount = 0;
+        
+        function addPersonRow() {
+            personCount++;
+            const container = document.getElementById('personsContainer');
+            const row = document.createElement('div');
+            row.className = 'person-row';
+            row.innerHTML = `
+                <div class="person-field person-name-field">
+                    <label>Name</label>
+                    <input type="text" class="person-name-input" value="Person ${personCount}" autocomplete="off" maxlength="20">
+                </div>
+                <div class="person-field">
+                    <label>Subtotal</label>
+                    <div class="input-wrapper">
+                        <span class="currency-symbol">$</span>
+                        <input type="text" class="person-subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                    </div>
+                    <div class="error-message person-error"></div>
+                </div>
+                <div class="person-field">
+                    <label>Amount Paid</label>
+                    <div class="input-wrapper">
+                        <span class="currency-symbol">$</span>
+                        <input type="text" class="person-paid" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                    </div>
+                    <div class="error-message person-error"></div>
+                </div>
+                <div class="person-field">
+                    <label>Amount Owing</label>
+                    <div class="input-wrapper">
+                        <span class="currency-symbol">$</span>
+                        <input type="text" class="person-owing owing-input" readonly placeholder="0.00" tabindex="-1">
+                    </div>
+                </div>
+            `;
+            container.appendChild(row);
+            
+            const subtotalField = row.querySelector('.person-subtotal');
+            const paidField = row.querySelector('.person-paid');
+            const errorMessages = row.querySelectorAll('.person-error');
+            
+            subtotalField.addEventListener('input', () => {
+                filterNumericInput(subtotalField);
+                const validation = validateAmount(subtotalField.value);
+                setError(subtotalField, errorMessages[0], validation.valid ? null : validation.message);
+                updateAmountOwing();
+            });
+            paidField.addEventListener('input', () => {
+                filterNumericInput(paidField);
+                const validation = validateAmount(paidField.value);
+                setError(paidField, errorMessages[1], validation.valid ? null : validation.message);
+                updateAmountOwing();
+            });
+        }
+        
+        function updateAmountOwing() {
+            const billSubtotal = parseFloat(subtotalInput.value) || 0;
+            const rows = document.querySelectorAll('.person-row');
+            
+            if (billSubtotal <= 0 || rows.length === 0) {
+                rows.forEach(row => row.querySelector('.person-owing').value = '');
+                return;
+            }
+            
+            let totalPaid = 0;
+            rows.forEach(row => {
+                const paid = parseFloat(row.querySelector('.person-paid').value);
+                if (!isNaN(paid) && paid > 0) totalPaid += paid;
+            });
+            
+            if (totalPaid <= 0) {
+                rows.forEach(row => row.querySelector('.person-owing').value = '');
+                return;
+            }
+            
+            rows.forEach(row => {
+                const personSubtotal = parseFloat(row.querySelector('.person-subtotal').value);
+                const owingField = row.querySelector('.person-owing');
+                if (!isNaN(personSubtotal) && personSubtotal > 0) {
+                    const proportion = personSubtotal / billSubtotal;
+                    owingField.value = (proportion * totalPaid).toFixed(2);
+                } else {
+                    owingField.value = '';
+                }
+            });
+        }
+        
+        document.getElementById('splitBillBtn').addEventListener('click', () => {
+            const content = document.getElementById('splitBillContent');
+            content.style.display = content.style.display === 'none' ? 'block' : 'none';
+            if (content.style.display === 'block' && personCount === 0) {
+                addPersonRow();
+            }
+        });
+        
+        document.getElementById('addPersonBtn').addEventListener('click', addPersonRow);
         
         document.querySelectorAll('.tip-box').forEach(box => {
             box.addEventListener('click', () => {
