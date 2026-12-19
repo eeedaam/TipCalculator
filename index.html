@@ -193,10 +193,11 @@
         .total-paid-highlight {
             margin-top: 12px;
             padding: 7px 12px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 10px;
+            background: #f8f9fa;
+            border: 1px solid #e8e8e8;
+            border-radius: 8px;
             text-align: center;
-            color: white;
+            color: #333;
             display: none;
         }
         
@@ -214,7 +215,7 @@
         .total-paid-label {
             font-size: 12px;
             font-weight: 600;
-            opacity: 0.9;
+            color: #888;
             text-transform: uppercase;
             letter-spacing: 1px;
         }
@@ -222,11 +223,12 @@
         .total-paid-amount {
             font-size: 20px;
             font-weight: 800;
+            color: #333;
         }
         
         .total-paid-info {
             font-size: 10px;
-            opacity: 0.85;
+            color: #888;
             margin-top: 1px;
         }
         
@@ -421,13 +423,14 @@
         }
         
         .paid-full-btn {
-            display: block;
-            font-size: 9px;
-            padding: 0;
-            margin-top: 2px;
-            color: #667eea;
-            background: none;
+            display: inline-block;
+            font-size: 10px;
+            padding: 3px 8px;
+            margin-top: 3px;
+            color: #fff;
+            background: #667eea;
             border: none;
+            border-radius: 5px;
             cursor: pointer;
             font-weight: 600;
         }
@@ -1213,15 +1216,28 @@
                     subCents: hasSub ? Math.round(sub * 100) : 0,
                     paidCents: paid > 0 ? Math.round(paid * 100) : 0,
                     shareCents: 0,
-                    netCents: 0
+                    netCents: 0,
+                    participates: false
                 });
             });
             
-            people.forEach(p => {
-                if (p.hasSub) p.shareCents = Math.round((p.subCents / billCents) * paidSumCents);
-            });
+            const anySub = people.some(p => p.hasSub);
+            if (anySub && !subsMatch) {
+                people.forEach(p => clearOwingField(p.row));
+                return;
+            }
+            const evenSplit = !anySub;
+            people.forEach(p => { p.participates = evenSplit ? true : p.hasSub; });
             
-            if (subsMatch) {
+            if (evenSplit) {
+                const n = people.length;
+                const base = Math.floor(paidSumCents / n);
+                const remainder = paidSumCents - base * n;
+                people.forEach((p, i) => { p.shareCents = base + (i < remainder ? 1 : 0); });
+            } else {
+                people.forEach(p => {
+                    if (p.hasSub) p.shareCents = Math.round((p.subCents / billCents) * paidSumCents);
+                });
                 const residual = paidSumCents - people.reduce((s, p) => s + p.shareCents, 0);
                 if (residual !== 0) {
                     let largest = people[0];
@@ -1231,8 +1247,8 @@
             }
             
             people.forEach(p => {
-                p.netCents = p.hasSub ? p.shareCents - p.paidCents : 0;
-                if (!p.hasSub) {
+                p.netCents = p.participates ? p.shareCents - p.paidCents : 0;
+                if (!p.participates) {
                     clearOwingField(p.row);
                     return;
                 }
@@ -1251,17 +1267,17 @@
                 }
             });
             
-            const netSum = people.reduce((s, p) => s + (p.hasSub ? p.netCents : 0), 0);
+            const netSum = people.reduce((s, p) => s + (p.participates ? p.netCents : 0), 0);
             if (netSum !== 0 || namesDuplicate) return;
             
-            const debtors = people.filter(p => p.hasSub && p.netCents > 0)
+            const debtors = people.filter(p => p.participates && p.netCents > 0)
                 .map(p => ({ idx: p.idx, name: p.name, amount: p.netCents }));
-            const creditors = people.filter(p => p.hasSub && p.netCents < 0)
+            const creditors = people.filter(p => p.participates && p.netCents < 0)
                 .map(p => ({ idx: p.idx, name: p.name, amount: -p.netCents }));
             const transfers = planTransfers(debtors, creditors);
             
             people.forEach(p => {
-                if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
+                if (p.participates && p.netCents > 0 && transfers.has(p.idx)) {
                     const instr = p.row.closest('.person-block').querySelector('.transfer-instructions');
                     instr.innerHTML = transfers.get(p.idx).map(t =>
                         `<span class="transfer-name">${escapeHtml(p.name)}</span> transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${formatNumber(t.cents / 100)}</span>.`
