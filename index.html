@@ -384,6 +384,11 @@
             background: #5568d3;
         }
         
+        .split-bill-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
         .person-row {
             display: grid;
             grid-template-columns: 1.3fr 1fr 1fr 1fr auto;
@@ -628,7 +633,7 @@
         
         <div class="bill-footer">
             <button id="backToBillBtn" class="split-bill-btn back-btn" style="display: none;">↩ Back to bill</button>
-            <button id="newBillBtn" class="split-bill-btn">New Bill →</button>
+            <button id="newBillBtn" class="split-bill-btn" disabled>New Bill →</button>
         </div>
     </div>
     
@@ -1230,8 +1235,14 @@
             people.forEach(p => {
                 if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
                     const instr = p.row.closest('.person-block').querySelector('.transfer-instructions');
-                    instr.innerHTML = transfers.get(p.idx).map(t =>
-                        `Transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${formatNumber(t.cents / 100)}</span>`
+                    const groups = new Map();
+                    transfers.get(p.idx).forEach(t => {
+                        if (!groups.has(t.name)) groups.set(t.name, []);
+                        groups.get(t.name).push(t.cents);
+                    });
+                    instr.innerHTML = [...groups.entries()].map(([name, amounts]) =>
+                        `<span class="transfer-name">${escapeHtml(name)}</span><br>` +
+                        amounts.map(c => `transfer <span class="transfer-amount">$${formatNumber(c / 100)}</span>`).join('<br>')
                     ).join('<br>');
                     instr.classList.add('show');
                 }
@@ -1337,6 +1348,7 @@
             updateAmountOwing();
             updatePaidValidation();
             document.getElementById('addPersonBtn').disabled = getPersonRows().length >= 20;
+            document.getElementById('newBillBtn').disabled = !hasBillData();
             saveBill();
         }
         
