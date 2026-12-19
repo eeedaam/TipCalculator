@@ -250,6 +250,52 @@
             color: #667eea;
         }
         
+        .progress-track {
+            position: relative;
+            height: 26px;
+            background: #9ca3af;
+            border-radius: 13px;
+            margin-bottom: 12px;
+            display: none;
+        }
+        
+        .progress-track.show {
+            display: block;
+        }
+        
+        .progress-fill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            border-radius: 13px;
+            transition: width 0.3s ease;
+            max-width: 106%;
+        }
+        
+        .progress-fill.under, .progress-fill.over {
+            background: linear-gradient(90deg, #f87171, #dc2626);
+        }
+        
+        .progress-fill.match {
+            background: linear-gradient(90deg, #60a5fa, #2563eb);
+        }
+        
+        .progress-text {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            font-size: 12px;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+            padding: 0 8px;
+            text-align: center;
+        }
+        
         .split-bill-section {
             margin-top: 16px;
             padding-top: 16px;
@@ -432,6 +478,10 @@
         <div class="split-bill-section">
             <button id="splitBillBtn" class="split-bill-btn">Split Bill</button>
             <div id="splitBillContent" style="display: none; margin-top: 12px;">
+                <div class="progress-track" id="progressTrack">
+                    <div class="progress-fill" id="progressFill"></div>
+                    <div class="progress-text" id="progressText"></div>
+                </div>
                 <div id="personsContainer"></div>
                 <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
             </div>
@@ -540,30 +590,48 @@
             updateTotalPaidHighlight();
         }
         
+        function getCurrentTotalPaid() {
+            const subtotal = parseFloat(subtotalInput.value) || 0;
+            if (subtotal <= 0) return null;
+            const customTip = parseFloat(customTipInput.value) || 0;
+            if (customTip > 0) {
+                return { amount: subtotal * HST_RATE + customTip, source: 'Custom Tip' };
+            }
+            if (selectedTipPercent) {
+                return { amount: subtotal * HST_RATE + subtotal * (selectedTipPercent / 100), source: 'Suggested Tip' };
+            }
+            return null;
+        }
+        
         function updateTotalPaidHighlight() {
             const highlight = document.getElementById('totalPaidHighlight');
-            const customTipValue = parseFloat(customTipInput.value) || 0;
-            const subtotalValue = parseFloat(subtotalInput.value) || 0;
-            
-            if (subtotalValue <= 0) {
+            const result = getCurrentTotalPaid();
+            if (!result) {
                 highlight.classList.remove('show');
+            } else {
+                document.getElementById('highlightTotalPaid').textContent = formatCurrency(result.amount);
+                document.getElementById('totalPaidInfo').textContent = `(incl. tax and ${result.source})`;
+                highlight.classList.add('show');
+            }
+            updatePaidValidation();
+        }
+        
+        function updatePaidValidation() {
+            const result = getCurrentTotalPaid();
+            const rows = document.querySelectorAll('.person-row');
+            if (!result) {
+                rows.forEach(row => row.querySelector('.person-paid').classList.remove('error'));
                 return;
             }
-            
-            if (customTipValue > 0) {
-                const totalPaid = subtotalValue * HST_RATE + customTipValue;
-                document.getElementById('highlightTotalPaid').textContent = formatCurrency(totalPaid);
-                document.getElementById('totalPaidInfo').textContent = '(incl. tax and Custom Tip)';
-                highlight.classList.add('show');
-            } else if (selectedTipPercent) {
-                const tipAmount = subtotalValue * (selectedTipPercent / 100);
-                const totalPaid = subtotalValue * HST_RATE + tipAmount;
-                document.getElementById('highlightTotalPaid').textContent = formatCurrency(totalPaid);
-                document.getElementById('totalPaidInfo').textContent = '(incl. tax and Suggested Tip)';
-                highlight.classList.add('show');
-            } else {
-                highlight.classList.remove('show');
-            }
+            const over = getTotalPaidSum() > result.amount + 0.005;
+            rows.forEach(row => {
+                const paidField = row.querySelector('.person-paid');
+                if (over && paidField.value !== '') {
+                    paidField.classList.add('error');
+                } else {
+                    paidField.classList.remove('error');
+                }
+            });
         }
         
         function updateDifference() {
@@ -608,7 +676,7 @@
                 totalInput.value = '';
                 clearTips();
                 updateCustomTipInfo();
-                updateAmountOwing();
+                updateSplitBill();
                 isCalculating = false;
                 return;
             }
@@ -619,7 +687,7 @@
             
             updateTips(subtotal);
             updateCustomTipInfo();
-            updateAmountOwing();
+            updateSplitBill();
             isCalculating = false;
         }
         
@@ -643,7 +711,7 @@
                 subtotalInput.value = '';
                 clearTips();
                 updateCustomTipInfo();
-                updateAmountOwing();
+                updateSplitBill();
                 isCalculating = false;
                 return;
             }
@@ -654,7 +722,7 @@
             
             updateTips(subtotal);
             updateCustomTipInfo();
-            updateAmountOwing();
+            updateSplitBill();
             isCalculating = false;
         }
         
@@ -718,14 +786,30 @@
                 filterNumericInput(subtotalField);
                 const validation = validateAmount(subtotalField.value);
                 setError(subtotalField, errorMessages[0], validation.valid ? null : validation.message);
-                updateAmountOwing();
+                updateSplitBill();
             });
             paidField.addEventListener('input', () => {
                 filterNumericInput(paidField);
                 const validation = validateAmount(paidField.value);
                 setError(paidField, errorMessages[1], validation.valid ? null : validation.message);
-                updateAmountOwing();
+                updateSplitBill();
             });
+            updateSplitBill();
+        }
+        
+        function getTotalPaidSum() {
+            let sum = 0;
+            document.querySelectorAll('.person-row').forEach(row => {
+                const paid = parseFloat(row.querySelector('.person-paid').value);
+                if (!isNaN(paid) && paid > 0) sum += paid;
+            });
+            return sum;
+        }
+        
+        function clearOwingField(row) {
+            const owingField = row.querySelector('.person-owing');
+            owingField.value = '';
+            owingField.parentElement.querySelector('.currency-symbol').textContent = '$';
         }
         
         function updateAmountOwing() {
@@ -733,31 +817,77 @@
             const rows = document.querySelectorAll('.person-row');
             
             if (billSubtotal <= 0 || rows.length === 0) {
-                rows.forEach(row => row.querySelector('.person-owing').value = '');
+                rows.forEach(clearOwingField);
                 return;
             }
             
-            let totalPaid = 0;
-            rows.forEach(row => {
-                const paid = parseFloat(row.querySelector('.person-paid').value);
-                if (!isNaN(paid) && paid > 0) totalPaid += paid;
-            });
-            
+            const totalPaid = getTotalPaidSum();
             if (totalPaid <= 0) {
-                rows.forEach(row => row.querySelector('.person-owing').value = '');
+                rows.forEach(clearOwingField);
                 return;
             }
             
             rows.forEach(row => {
                 const personSubtotal = parseFloat(row.querySelector('.person-subtotal').value);
                 const owingField = row.querySelector('.person-owing');
+                const prefix = owingField.parentElement.querySelector('.currency-symbol');
                 if (!isNaN(personSubtotal) && personSubtotal > 0) {
-                    const proportion = personSubtotal / billSubtotal;
-                    owingField.value = (proportion * totalPaid).toFixed(2);
+                    const paid = parseFloat(row.querySelector('.person-paid').value) || 0;
+                    const share = (personSubtotal / billSubtotal) * totalPaid;
+                    const net = share - paid;
+                    if (net < -0.005) {
+                        prefix.textContent = '-$';
+                        owingField.value = Math.abs(net).toFixed(2);
+                    } else {
+                        prefix.textContent = '$';
+                        owingField.value = Math.max(net, 0).toFixed(2);
+                    }
                 } else {
-                    owingField.value = '';
+                    clearOwingField(row);
                 }
             });
+        }
+        
+        function updateProgressBar() {
+            const track = document.getElementById('progressTrack');
+            const billSubtotal = parseFloat(subtotalInput.value) || 0;
+            if (billSubtotal <= 0) {
+                track.classList.remove('show');
+                return;
+            }
+            track.classList.add('show');
+            
+            let sumSubtotals = 0;
+            document.querySelectorAll('.person-row').forEach(row => {
+                const s = parseFloat(row.querySelector('.person-subtotal').value);
+                if (!isNaN(s) && s > 0) sumSubtotals += s;
+            });
+            
+            const percentage = (sumSubtotals / billSubtotal) * 100;
+            const fill = document.getElementById('progressFill');
+            const text = document.getElementById('progressText');
+            
+            fill.style.width = percentage + '%';
+            
+            const matches = Math.abs(sumSubtotals - billSubtotal) < 0.005;
+            const over = sumSubtotals > billSubtotal + 0.005;
+            
+            if (matches) {
+                fill.className = 'progress-fill match';
+                text.textContent = `✓ Subtotals match bill ($${billSubtotal.toFixed(2)})`;
+            } else if (over) {
+                fill.className = 'progress-fill over';
+                text.textContent = `Over by $${(sumSubtotals - billSubtotal).toFixed(2)} ($${sumSubtotals.toFixed(2)} of $${billSubtotal.toFixed(2)})`;
+            } else {
+                fill.className = 'progress-fill under';
+                text.textContent = `Subtotals: $${sumSubtotals.toFixed(2)} of $${billSubtotal.toFixed(2)} (${Math.round(percentage)}%)`;
+            }
+        }
+        
+        function updateSplitBill() {
+            updateProgressBar();
+            updateAmountOwing();
+            updatePaidValidation();
         }
         
         document.getElementById('splitBillBtn').addEventListener('click', () => {
@@ -766,6 +896,7 @@
             if (content.style.display === 'block' && personCount === 0) {
                 addPersonRow();
             }
+            updateSplitBill();
         });
         
         document.getElementById('addPersonBtn').addEventListener('click', addPersonRow);
