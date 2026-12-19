@@ -191,10 +191,10 @@
         }
         
         .total-paid-highlight {
-            margin-top: 16px;
-            padding: 10px 14px;
+            margin-top: 12px;
+            padding: 7px 12px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 12px;
+            border-radius: 10px;
             text-align: center;
             color: white;
             display: none;
@@ -212,7 +212,7 @@
         }
         
         .total-paid-label {
-            font-size: 13px;
+            font-size: 12px;
             font-weight: 600;
             opacity: 0.9;
             text-transform: uppercase;
@@ -220,14 +220,14 @@
         }
         
         .total-paid-amount {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: 800;
         }
         
         .total-paid-info {
-            font-size: 11px;
+            font-size: 10px;
             opacity: 0.85;
-            margin-top: 2px;
+            margin-top: 1px;
         }
         
         .difference-display {
@@ -267,12 +267,18 @@
             display: block;
         }
         
+        .progress-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            border-radius: 11px;
+        }
+        
         .progress-fill {
             position: absolute;
             left: 0;
             top: 0;
             bottom: 0;
-            border-radius: 11px;
             transition: width 0.3s ease;
         }
         
@@ -291,11 +297,18 @@
             top: 0;
             bottom: 0;
             left: 100%;
-            background: rgba(0, 0, 0, 0.35);
             border-left: 2px dashed rgba(255, 255, 255, 0.9);
             border-radius: 0 11px 11px 0;
             display: none;
             pointer-events: none;
+        }
+        
+        .progress-over.red {
+            background: linear-gradient(90deg, #b91c1c, #7f1d1d);
+        }
+        
+        .progress-over.blue {
+            background: linear-gradient(90deg, #4c51bf, #5b21b6);
         }
         
         .progress-text {
@@ -406,6 +419,10 @@
             background: #f8f9fa;
             color: #333;
             font-weight: 600;
+        }
+        
+        .owing-input.negative {
+            color: #16a34a;
         }
         
         .person-error {
@@ -536,12 +553,16 @@
             <div id="splitBillContent" style="display: none; margin-top: 12px;">
                 <div class="progress-bars">
                     <div class="progress-track" id="progressTrack">
-                        <div class="progress-fill" id="progressFill"></div>
+                        <div class="progress-clip">
+                            <div class="progress-fill" id="progressFill"></div>
+                        </div>
                         <div class="progress-over" id="progressOver"></div>
                         <div class="progress-text" id="progressText"></div>
                     </div>
                     <div class="progress-track" id="paidProgressTrack">
-                        <div class="progress-fill" id="paidProgressFill"></div>
+                        <div class="progress-clip">
+                            <div class="progress-fill" id="paidProgressFill"></div>
+                        </div>
                         <div class="progress-over" id="paidProgressOver"></div>
                         <div class="progress-text" id="paidProgressText"></div>
                     </div>
@@ -954,7 +975,10 @@
         function clearOwingField(row) {
             const owingField = row.querySelector('.person-owing');
             owingField.value = '';
-            owingField.parentElement.querySelector('.currency-symbol').textContent = '$';
+            owingField.classList.remove('negative');
+            const prefix = owingField.parentElement.querySelector('.currency-symbol');
+            prefix.textContent = '$';
+            prefix.style.color = '';
         }
         
         function planTransfers(debtors, creditors) {
@@ -1089,9 +1113,13 @@
                 const prefix = owingField.parentElement.querySelector('.currency-symbol');
                 if (p.netCents < 0) {
                     prefix.textContent = '-$';
+                    prefix.style.color = '#16a34a';
+                    owingField.classList.add('negative');
                     owingField.value = formatNumber(Math.abs(p.netCents) / 100);
                 } else {
                     prefix.textContent = '$';
+                    prefix.style.color = '';
+                    owingField.classList.remove('negative');
                     owingField.value = formatNumber(p.netCents / 100);
                 }
             });
@@ -1138,6 +1166,7 @@
                     text1.textContent = '✓ Group Subtotals: = Bill Subtotal';
                 } else if (subSumCents > billCents) {
                     fill1.className = 'progress-fill red';
+                    over1.className = 'progress-over red';
                     over1.style.display = 'block';
                     over1.style.width = (capped1 - 100) + '%';
                     text1.textContent = `Group Subtotals: Over by $${fmt(subSumCents - billCents)} ($${fmt(subSumCents)} of $${fmt(billCents)})`;
@@ -1168,6 +1197,7 @@
                         text2.textContent = '✓ Group Paid: = Total Paid';
                     } else if (paidSumCents > targetCents) {
                         fill2.className = 'progress-fill red';
+                        over2.className = 'progress-over red';
                         over2.style.display = 'block';
                         over2.style.width = (capped2 - 100) + '%';
                         text2.textContent = `Group Paid: Over by $${fmt(paidSumCents - targetCents)} ($${fmt(paidSumCents)} of $${fmt(targetCents)})`;
@@ -1179,6 +1209,7 @@
                 } else if (paidSumCents >= targetCents) {
                     fill2.className = 'progress-fill blue';
                     if (paidSumCents > targetCents) {
+                        over2.className = 'progress-over blue';
                         over2.style.display = 'block';
                         over2.style.width = (capped2 - 100) + '%';
                     } else {
@@ -1203,6 +1234,7 @@
             const content = document.getElementById('splitBillContent');
             content.style.display = content.style.display === 'none' ? 'block' : 'none';
             if (content.style.display === 'block' && personCount === 0) {
+                addPersonRow();
                 addPersonRow();
             }
             updateSplitBill();
