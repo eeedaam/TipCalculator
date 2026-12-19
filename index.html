@@ -180,6 +180,12 @@
             font-weight: 600;
         }
         
+        .tip-total {
+            color: #999;
+            font-size: 11px;
+            margin-top: 4px;
+        }
+        
         .difference-display {
             margin-top: 12px;
             padding: 10px;
@@ -275,24 +281,28 @@
                     <span class="tip-percent">10%</span>
                     <span class="tip-amount" id="tip10-amount">$0.00</span>
                 </div>
+                <div class="tip-total">| Total paid <span id="tip10-total">$0.00</span></div>
             </div>
             <div class="tip-box" data-percent="12">
                 <div class="tip-line">
                     <span class="tip-percent">12%</span>
                     <span class="tip-amount" id="tip12-amount">$0.00</span>
                 </div>
+                <div class="tip-total">| Total paid <span id="tip12-total">$0.00</span></div>
             </div>
             <div class="tip-box" data-percent="15">
                 <div class="tip-line">
                     <span class="tip-percent">15%</span>
                     <span class="tip-amount" id="tip15-amount">$0.00</span>
                 </div>
+                <div class="tip-total">| Total paid <span id="tip15-total">$0.00</span></div>
             </div>
             <div class="tip-box" data-percent="18">
                 <div class="tip-line">
                     <span class="tip-percent">18%</span>
                     <span class="tip-amount" id="tip18-amount">$0.00</span>
                 </div>
+                <div class="tip-total">| Total paid <span id="tip18-total">$0.00</span></div>
             </div>
         </div>
         
@@ -369,8 +379,10 @@
             const tips = [0.10, 0.12, 0.15, 0.18];
             tips.forEach(percent => {
                 const tipAmount = subtotal * percent;
+                const totalPaid = subtotal * HST_RATE + tipAmount;
                 const percentNum = Math.round(percent * 100);
                 document.getElementById(`tip${percentNum}-amount`).textContent = formatCurrency(tipAmount);
+                document.getElementById(`tip${percentNum}-total`).textContent = formatCurrency(totalPaid);
             });
             updateDifference();
         }
@@ -378,6 +390,7 @@
         function clearTips() {
             [10, 12, 15, 18].forEach(percent => {
                 document.getElementById(`tip${percent}-amount`).textContent = '$0.00';
+                document.getElementById(`tip${percent}-total`).textContent = '$0.00';
             });
             updateDifference();
         }
@@ -416,7 +429,7 @@
             const absPercent = Math.abs(diffPercent).toFixed(2);
             const direction = diffAmount >= 0 ? 'more' : 'less';
             
-            display.innerHTML = `Your custom tip is <span class="diff-amount">$${absAmount}</span> (<span class="diff-percent">${absPercent}%</span>) ${direction} than the ${selectedTipPercent}% suggestion.`;
+            display.innerHTML = `Custom Tip is <span class="diff-amount">$${absAmount}</span> (<span class="diff-percent">${absPercent}%</span>) ${direction} than the ${selectedTipPercent}% suggestion.`;
             display.classList.add('show');
         }
         
