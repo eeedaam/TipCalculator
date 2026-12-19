@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Tip Calculator</title>
+    <title>Tip Calculator &amp; Split Bill</title>
     <style>
         * {
             margin: 0;
@@ -386,7 +386,7 @@
         
         .person-row {
             display: grid;
-            grid-template-columns: 1.3fr 1fr 1fr 1fr;
+            grid-template-columns: 1.3fr 1fr 1fr 1fr auto;
             gap: 6px;
             margin-bottom: 8px;
             align-items: start;
@@ -416,21 +416,24 @@
         }
         
         .paid-full-btn {
+            display: block;
             font-size: 9px;
-            padding: 1px 5px;
-            margin-left: 4px;
+            padding: 0;
+            margin-top: 2px;
             color: #667eea;
-            background: #f0f4ff;
+            background: none;
             border: none;
-            border-radius: 4px;
             cursor: pointer;
             font-weight: 600;
         }
         
+        .person-delete-field {
+            text-align: center;
+        }
+        
         .delete-person-btn {
-            font-size: 10px;
-            padding: 1px 5px;
-            margin-left: 4px;
+            font-size: 12px;
+            padding: 4px 6px;
             color: #ff4444;
             background: none;
             border: none;
@@ -446,9 +449,18 @@
         
         .bill-footer {
             margin-top: 16px;
+            padding-top: 12px;
+            border-top: 2px solid #f0f0f0;
             display: flex;
-            flex-direction: column;
+            flex-direction: row;
+            justify-content: flex-end;
             gap: 8px;
+        }
+        
+        .bill-footer .split-bill-btn {
+            width: auto;
+            padding: 8px 16px;
+            font-size: 13px;
         }
         
         .back-btn {
@@ -508,7 +520,7 @@
 </head>
 <body>
     <div class="container">
-        <h1>🧾 Tip Calculator</h1>
+        <h1>🧾 Tip Calculator &amp; Split Bill</h1>
         
         <div class="section-label">Bill Amount</div>
         
@@ -615,8 +627,8 @@
         </div>
         
         <div class="bill-footer">
-            <button id="newBillBtn" class="split-bill-btn">New Bill</button>
             <button id="backToBillBtn" class="split-bill-btn back-btn" style="display: none;">↩ Back to bill</button>
+            <button id="newBillBtn" class="split-bill-btn">New Bill →</button>
         </div>
     </div>
     
@@ -934,7 +946,7 @@
             block.innerHTML = `
                 <div class="person-row">
                     <div class="person-field person-name-field">
-                        <label>Name <button type="button" class="delete-person-btn" aria-label="Remove person">✕</button></label>
+                        <label>Name</label>
                         <input type="text" class="person-name-input" value="Person ${personCount}" autocomplete="off" maxlength="20">
                     </div>
                     <div class="person-field">
@@ -946,12 +958,13 @@
                         <div class="error-message person-error"></div>
                     </div>
                     <div class="person-field">
-                        <label>Amount Paid <button type="button" class="paid-full-btn">Paid full</button></label>
+                        <label>Amount Paid</label>
                         <div class="input-wrapper">
                             <span class="currency-symbol">$</span>
                             <input type="text" class="person-paid" inputmode="decimal" placeholder="0.00" autocomplete="off">
                         </div>
                         <div class="error-message person-error"></div>
+                        <button type="button" class="paid-full-btn">Paid full</button>
                     </div>
                     <div class="person-field">
                         <label>Amount Owing</label>
@@ -959,6 +972,10 @@
                             <span class="currency-symbol">$</span>
                             <input type="text" class="person-owing owing-input" readonly placeholder="0.00" tabindex="-1">
                         </div>
+                    </div>
+                    <div class="person-field person-delete-field">
+                        <label>&nbsp;</label>
+                        <button type="button" class="delete-person-btn" aria-label="Remove person">✕</button>
                     </div>
                 </div>
                 <div class="transfer-instructions"></div>
