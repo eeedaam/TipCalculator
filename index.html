@@ -248,8 +248,8 @@
         
         .progress-bars {
             display: flex;
-            gap: 8px;
-            width: 94%;
+            gap: 12px;
+            width: 84%;
             margin: 0 auto 10px;
         }
         
@@ -426,6 +426,11 @@
             margin-top: 4px;
         }
         
+        .add-person-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
         @media (max-width: 400px) {
             .container {
                 padding: 16px;
@@ -454,7 +459,7 @@
                 <label for="subtotal">Subtotal (before tax &amp; tip)</label>
                 <div class="input-wrapper">
                     <span class="currency-symbol">$</span>
-                    <input type="text" id="subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                    <input type="text" id="subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off" data-max="8849.55">
                 </div>
                 <div class="error-message" id="subtotal-error"></div>
             </div>
@@ -477,14 +482,13 @@
                     <input type="text" id="customTip" inputmode="decimal" placeholder="0.00" autocomplete="off">
                 </div>
                 <div class="error-message" id="customTip-error"></div>
+                <div class="difference-display" id="differenceDisplay"></div>
             </div>
             <div class="percent-box">
                 <label>Custom Tip %</label>
                 <div class="percent-value" id="tipPercent">0.00%</div>
             </div>
         </div>
-        
-        <div class="difference-display" id="differenceDisplay"></div>
         
         <div class="section-label">Suggested Tip Amounts</div>
         
@@ -550,7 +554,8 @@
     
     <script>
         const HST_RATE = 1.13;
-        const MAX_AMOUNT = 10000;
+        const MAX_AMOUNT = 9999.99;
+        const MAX_SUBTOTAL = 8849.55;
         
         const subtotalInput = document.getElementById('subtotal');
         const totalInput = document.getElementById('total');
@@ -565,7 +570,7 @@
         
         function filterNumericInput(input) {
             const previous = input.dataset.prevValue || '';
-            let value = input.value;
+            let value = input.value.replace(/,/g, '');
             value = value.replace(/[^0-9.]/g, '');
             const parts = value.split('.');
             if (parts.length > 2) {
@@ -575,11 +580,18 @@
             if (newParts.length === 2 && newParts[1].length > 2) {
                 value = newParts[0] + '.' + newParts[1].substring(0, 2);
             }
-            if (value !== '' && parseFloat(value) > MAX_AMOUNT) {
-                value = previous;
+            const dotIndex = value.indexOf('.');
+            const intPart = dotIndex === -1 ? value : value.slice(0, dotIndex);
+            const leadingZeros = intPart.match(/^0*/)[0].length;
+            if (leadingZeros > 2) {
+                value = '00' + intPart.slice(leadingZeros) + (dotIndex === -1 ? '' : value.slice(dotIndex));
+            }
+            const max = parseFloat(input.dataset.max) || MAX_AMOUNT;
+            if (value !== '' && parseFloat(value) > max) {
+                value = previous.replace(/,/g, '');
             }
             input.dataset.prevValue = value;
-            if (value !== input.value) {
+            if (value !== input.value.replace(/,/g, '')) {
                 input.value = value;
             }
         }
@@ -589,10 +601,37 @@
             input.dataset.prevValue = value;
         }
         
-        function validateAmount(value) {
+        function formatNumber(num) {
+            return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        
+        function parseMoney(value) {
+            const num = parseFloat((value || '').replace(/,/g, ''));
+            return isNaN(num) ? 0 : num;
+        }
+        
+        function addCommas(value) {
+            const dotIndex = value.indexOf('.');
+            const intPart = dotIndex === -1 ? value : value.slice(0, dotIndex);
+            const decPart = dotIndex === -1 ? '' : value.slice(dotIndex);
+            return intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + decPart;
+        }
+        
+        function attachCurrencyFormat(input) {
+            input.addEventListener('focus', () => {
+                if (input.value.includes(',')) setInputValue(input, input.value.replace(/,/g, ''));
+            });
+            input.addEventListener('blur', () => {
+                if (input.value !== '' && !isNaN(parseFloat(input.value))) {
+                    setInputValue(input, addCommas(input.value));
+                }
+            });
+        }
+        
+        function validateAmount(value, max = MAX_AMOUNT) {
             if (value === '') return { valid: true, value: null };
             
-            const num = parseFloat(value);
+            const num = parseFloat(value.replace(/,/g, ''));
             
             if (isNaN(num)) {
                 return { valid: false, message: 'Please enter a valid number' };
@@ -602,8 +641,8 @@
                 return { valid: false, message: 'Amount cannot be negative' };
             }
             
-            if (num > MAX_AMOUNT) {
-                return { valid: false, message: `Max $${MAX_AMOUNT.toLocaleString()}` };
+            if (num > max) {
+                return { valid: false, message: `Max $${formatNumber(max)}` };
             }
             
             return { valid: true, value: num };
@@ -621,7 +660,7 @@
         }
         
         function formatCurrency(num) {
-            return '$' + num.toFixed(2);
+            return '$' + formatNumber(num);
         }
         
         function updateTips(subtotal) {
@@ -647,8 +686,8 @@
         }
         
         function updateCustomTipInfo() {
-            const tipValue = parseFloat(customTipInput.value) || 0;
-            const subtotalValue = parseFloat(subtotalInput.value) || 0;
+            const tipValue = parseMoney(customTipInput.value);
+            const subtotalValue = parseMoney(subtotalInput.value);
             document.querySelector('.tips-grid').classList.toggle('custom-active', tipValue > 0);
             
             if (subtotalValue > 0 && tipValue > 0) {
@@ -662,9 +701,9 @@
         }
         
         function getCurrentTotalPaid() {
-            const subtotal = parseFloat(subtotalInput.value) || 0;
+            const subtotal = parseMoney(subtotalInput.value);
             if (subtotal <= 0) return null;
-            const customTip = parseFloat(customTipInput.value) || 0;
+            const customTip = parseMoney(customTipInput.value);
             if (customTip > 0) {
                 return { amount: subtotal * HST_RATE + customTip, source: 'Custom Tip' };
             }
@@ -707,8 +746,8 @@
         
         function updateDifference() {
             const display = document.getElementById('differenceDisplay');
-            const customTipValue = parseFloat(customTipInput.value) || 0;
-            const subtotalValue = parseFloat(subtotalInput.value) || 0;
+            const customTipValue = parseMoney(customTipInput.value);
+            const subtotalValue = parseMoney(subtotalInput.value);
             
             if (!selectedTipPercent || customTipValue <= 0 || subtotalValue <= 0) {
                 display.classList.remove('show');
@@ -717,7 +756,7 @@
             
             const suggestedTip = subtotalValue * (selectedTipPercent / 100);
             const diffAmount = customTipValue - suggestedTip;
-            const absAmount = Math.abs(diffAmount).toFixed(2);
+            const absAmount = formatNumber(Math.abs(diffAmount));
             
             if (Math.abs(diffAmount) < 0.005) {
                 display.innerHTML = 'Custom Tip matches the suggested.';
@@ -734,7 +773,7 @@
             isCalculating = true;
             
             const value = subtotalInput.value;
-            const validation = validateAmount(value);
+            const validation = validateAmount(value, MAX_SUBTOTAL);
             
             if (!validation.valid) {
                 setError(subtotalInput, subtotalError, validation.message);
@@ -755,7 +794,7 @@
             
             const subtotal = validation.value;
             const total = subtotal * HST_RATE;
-            setInputValue(totalInput, total.toFixed(2));
+            setInputValue(totalInput, addCommas(total.toFixed(2)));
             
             updateTips(subtotal);
             updateCustomTipInfo();
@@ -790,7 +829,7 @@
             
             const total = validation.value;
             const subtotal = total / HST_RATE;
-            setInputValue(subtotalInput, subtotal.toFixed(2));
+            setInputValue(subtotalInput, addCommas(subtotal.toFixed(2)));
             
             updateTips(subtotal);
             updateCustomTipInfo();
@@ -815,6 +854,7 @@
         let personCount = 0;
         
         function addPersonRow() {
+            if (personCount >= 20) return;
             personCount++;
             const container = document.getElementById('personsContainer');
             const block = document.createElement('div');
@@ -829,7 +869,7 @@
                         <label>Subtotal</label>
                         <div class="input-wrapper">
                             <span class="currency-symbol">$</span>
-                            <input type="text" class="person-subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                            <input type="text" class="person-subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off" data-max="8849.55">
                         </div>
                         <div class="error-message person-error"></div>
                     </div>
@@ -867,7 +907,7 @@
             
             subtotalField.addEventListener('input', () => {
                 filterNumericInput(subtotalField);
-                const validation = validateAmount(subtotalField.value);
+                const validation = validateAmount(subtotalField.value, MAX_SUBTOTAL);
                 setError(subtotalField, errorMessages[0], validation.valid ? null : validation.message);
                 updateSplitBill();
             });
@@ -877,7 +917,12 @@
                 setError(paidField, errorMessages[1], validation.valid ? null : validation.message);
                 updateSplitBill();
             });
+            attachCurrencyFormat(subtotalField);
+            attachCurrencyFormat(paidField);
             updateSplitBill();
+            if (personCount >= 20) {
+                document.getElementById('addPersonBtn').disabled = true;
+            }
         }
         
         function getPersonRows() {
@@ -887,8 +932,8 @@
         function getTotalPaidSumCents() {
             let sum = 0;
             getPersonRows().forEach(row => {
-                const paid = parseFloat(row.querySelector('.person-paid').value);
-                if (!isNaN(paid) && paid > 0) sum += Math.round(paid * 100);
+                const paid = parseMoney(row.querySelector('.person-paid').value);
+                if (paid > 0) sum += Math.round(paid * 100);
             });
             return sum;
         }
@@ -896,8 +941,8 @@
         function getSubtotalSumCents() {
             let sum = 0;
             getPersonRows().forEach(row => {
-                const s = parseFloat(row.querySelector('.person-subtotal').value);
-                if (!isNaN(s) && s > 0) sum += Math.round(s * 100);
+                const s = parseMoney(row.querySelector('.person-subtotal').value);
+                if (s > 0) sum += Math.round(s * 100);
             });
             return sum;
         }
@@ -979,7 +1024,7 @@
         }
         
         function updateAmountOwing() {
-            const billSub = parseFloat(subtotalInput.value) || 0;
+            const billSub = parseMoney(subtotalInput.value);
             const rows = getPersonRows();
             document.querySelectorAll('.transfer-instructions').forEach(el => {
                 el.classList.remove('show');
@@ -1006,16 +1051,16 @@
             
             const people = [];
             rows.forEach((row, idx) => {
-                const sub = parseFloat(row.querySelector('.person-subtotal').value);
-                const paid = parseFloat(row.querySelector('.person-paid').value);
+                const sub = parseMoney(row.querySelector('.person-subtotal').value);
+                const paid = parseMoney(row.querySelector('.person-paid').value);
                 const nameInput = row.querySelector('.person-name-input');
-                const hasSub = !isNaN(sub) && sub > 0;
+                const hasSub = sub > 0;
                 people.push({
                     row, idx,
                     name: nameInput.value.trim() || `Person ${idx + 1}`,
                     hasSub,
                     subCents: hasSub ? Math.round(sub * 100) : 0,
-                    paidCents: !isNaN(paid) && paid > 0 ? Math.round(paid * 100) : 0,
+                    paidCents: paid > 0 ? Math.round(paid * 100) : 0,
                     shareCents: 0,
                     netCents: 0
                 });
@@ -1044,10 +1089,10 @@
                 const prefix = owingField.parentElement.querySelector('.currency-symbol');
                 if (p.netCents < 0) {
                     prefix.textContent = '-$';
-                    owingField.value = (Math.abs(p.netCents) / 100).toFixed(2);
+                    owingField.value = formatNumber(Math.abs(p.netCents) / 100);
                 } else {
                     prefix.textContent = '$';
-                    owingField.value = (p.netCents / 100).toFixed(2);
+                    owingField.value = formatNumber(p.netCents / 100);
                 }
             });
             
@@ -1064,7 +1109,7 @@
                 if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
                     const instr = p.row.closest('.person-block').querySelector('.transfer-instructions');
                     instr.innerHTML = transfers.get(p.idx).map(t =>
-                        `Transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${(t.cents / 100).toFixed(2)}</span>`
+                        `Transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${formatNumber(t.cents / 100)}</span>`
                     ).join('<br>');
                     instr.classList.add('show');
                 }
@@ -1072,8 +1117,8 @@
         }
         
         function updateProgressBars() {
-            const fmt = c => (c / 100).toFixed(2);
-            const billSub = parseFloat(subtotalInput.value) || 0;
+            const fmt = c => formatNumber(c / 100);
+            const billSub = parseMoney(subtotalInput.value);
             const billCents = Math.round(billSub * 100);
             
             const track1 = document.getElementById('progressTrack');
@@ -1090,7 +1135,7 @@
                 if (subSumCents === billCents) {
                     fill1.className = 'progress-fill blue';
                     over1.style.display = 'none';
-                    text1.textContent = '✓ Group Subtotals: Matches Bill Subtotal';
+                    text1.textContent = '✓ Group Subtotals: = Bill Subtotal';
                 } else if (subSumCents > billCents) {
                     fill1.className = 'progress-fill red';
                     over1.style.display = 'block';
@@ -1120,16 +1165,16 @@
                     if (paidSumCents === targetCents) {
                         fill2.className = 'progress-fill blue';
                         over2.style.display = 'none';
-                        text2.textContent = '✓ Group Amount Paid: Matches Total Paid';
+                        text2.textContent = '✓ Group Paid: = Total Paid';
                     } else if (paidSumCents > targetCents) {
                         fill2.className = 'progress-fill red';
                         over2.style.display = 'block';
                         over2.style.width = (capped2 - 100) + '%';
-                        text2.textContent = `Group Amount Paid: Over by $${fmt(paidSumCents - targetCents)} ($${fmt(paidSumCents)} of $${fmt(targetCents)})`;
+                        text2.textContent = `Group Paid: Over by $${fmt(paidSumCents - targetCents)} ($${fmt(paidSumCents)} of $${fmt(targetCents)})`;
                     } else {
                         fill2.className = 'progress-fill red';
                         over2.style.display = 'none';
-                        text2.textContent = `Group Amount Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
+                        text2.textContent = `Group Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
                     }
                 } else if (paidSumCents >= targetCents) {
                     fill2.className = 'progress-fill blue';
@@ -1139,11 +1184,11 @@
                     } else {
                         over2.style.display = 'none';
                     }
-                    text2.textContent = '✓ Group Amount Paid: >=Bill Total';
+                    text2.textContent = '✓ Group Paid: >=Bill Total';
                 } else {
                     fill2.className = 'progress-fill red';
                     over2.style.display = 'none';
-                    text2.textContent = `Group Amount Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
+                    text2.textContent = `Group Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
                 }
             }
         }
@@ -1183,6 +1228,9 @@
         subtotalInput.addEventListener('input', handleSubtotalInput);
         totalInput.addEventListener('input', handleTotalInput);
         customTipInput.addEventListener('input', handleCustomTipInput);
+        attachCurrencyFormat(subtotalInput);
+        attachCurrencyFormat(totalInput);
+        attachCurrencyFormat(customTipInput);
     </script>
 </body>
 </html>
