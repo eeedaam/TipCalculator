@@ -155,6 +155,11 @@
             background: #eef2ff;
         }
         
+        .tips-grid.custom-active .tip-box.selected {
+            border-color: #9ca3af;
+            background: #f3f4f6;
+        }
+        
         .tip-line {
             display: flex;
             justify-content: center;
@@ -226,13 +231,9 @@
         }
         
         .difference-display {
-            margin-top: 12px;
-            padding: 10px;
-            background: #f0f4ff;
-            border-radius: 8px;
-            text-align: center;
-            font-size: 14px;
-            color: #333;
+            margin-top: 4px;
+            font-size: 12px;
+            color: #888;
             display: none;
         }
         
@@ -245,17 +246,18 @@
             color: #667eea;
         }
         
-        .difference-display .diff-percent {
-            font-weight: 700;
-            color: #667eea;
+        .progress-bars {
+            display: flex;
+            gap: 8px;
+            width: 94%;
+            margin: 0 auto 10px;
         }
         
         .progress-track {
             position: relative;
-            width: 88%;
-            max-width: 320px;
+            flex: 1;
+            min-width: 0;
             min-height: 22px;
-            margin: 0 auto 10px;
             background: #9ca3af;
             border-radius: 11px;
             display: none;
@@ -281,7 +283,7 @@
         }
         
         .progress-fill.blue {
-            background: linear-gradient(90deg, #60a5fa, #2563eb);
+            background: linear-gradient(90deg, #667eea, #764ba2);
         }
         
         .progress-over {
@@ -302,11 +304,11 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 10px;
-            font-weight: 700;
+            font-size: 9px;
+            font-weight: 400;
             color: #fff;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-            padding: 4px 8px;
+            padding: 4px 6px;
             text-align: center;
             line-height: 1.3;
         }
@@ -482,6 +484,8 @@
             </div>
         </div>
         
+        <div class="difference-display" id="differenceDisplay"></div>
+        
         <div class="section-label">Suggested Tip Amounts</div>
         
         <div class="tips-grid">
@@ -523,20 +527,20 @@
             <div class="total-paid-info" id="totalPaidInfo"></div>
         </div>
         
-        <div class="difference-display" id="differenceDisplay"></div>
-        
         <div class="split-bill-section">
             <button id="splitBillBtn" class="split-bill-btn">Split Bill</button>
             <div id="splitBillContent" style="display: none; margin-top: 12px;">
-                <div class="progress-track" id="progressTrack">
-                    <div class="progress-fill" id="progressFill"></div>
-                    <div class="progress-over" id="progressOver"></div>
-                    <div class="progress-text" id="progressText"></div>
-                </div>
-                <div class="progress-track" id="paidProgressTrack">
-                    <div class="progress-fill" id="paidProgressFill"></div>
-                    <div class="progress-over" id="paidProgressOver"></div>
-                    <div class="progress-text" id="paidProgressText"></div>
+                <div class="progress-bars">
+                    <div class="progress-track" id="progressTrack">
+                        <div class="progress-fill" id="progressFill"></div>
+                        <div class="progress-over" id="progressOver"></div>
+                        <div class="progress-text" id="progressText"></div>
+                    </div>
+                    <div class="progress-track" id="paidProgressTrack">
+                        <div class="progress-fill" id="paidProgressFill"></div>
+                        <div class="progress-over" id="paidProgressOver"></div>
+                        <div class="progress-text" id="paidProgressText"></div>
+                    </div>
                 </div>
                 <div id="personsContainer"></div>
                 <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
@@ -560,6 +564,7 @@
         let selectedTipPercent = null;
         
         function filterNumericInput(input) {
+            const previous = input.dataset.prevValue || '';
             let value = input.value;
             value = value.replace(/[^0-9.]/g, '');
             const parts = value.split('.');
@@ -570,9 +575,18 @@
             if (newParts.length === 2 && newParts[1].length > 2) {
                 value = newParts[0] + '.' + newParts[1].substring(0, 2);
             }
+            if (value !== '' && parseFloat(value) > MAX_AMOUNT) {
+                value = previous;
+            }
+            input.dataset.prevValue = value;
             if (value !== input.value) {
                 input.value = value;
             }
+        }
+        
+        function setInputValue(input, value) {
+            input.value = value;
+            input.dataset.prevValue = value;
         }
         
         function validateAmount(value) {
@@ -635,6 +649,7 @@
         function updateCustomTipInfo() {
             const tipValue = parseFloat(customTipInput.value) || 0;
             const subtotalValue = parseFloat(subtotalInput.value) || 0;
+            document.querySelector('.tips-grid').classList.toggle('custom-active', tipValue > 0);
             
             if (subtotalValue > 0 && tipValue > 0) {
                 const percent = (tipValue / subtotalValue) * 100;
@@ -702,13 +717,14 @@
             
             const suggestedTip = subtotalValue * (selectedTipPercent / 100);
             const diffAmount = customTipValue - suggestedTip;
-            const diffPercent = (diffAmount / subtotalValue) * 100;
-            
             const absAmount = Math.abs(diffAmount).toFixed(2);
-            const absPercent = Math.abs(diffPercent).toFixed(2);
-            const direction = diffAmount >= 0 ? 'more' : 'less';
             
-            display.innerHTML = `Custom Tip is <span class="diff-amount">$${absAmount}</span> (<span class="diff-percent">${absPercent}%</span>) ${direction} than the ${selectedTipPercent}% suggestion.`;
+            if (Math.abs(diffAmount) < 0.005) {
+                display.innerHTML = 'Custom Tip matches the suggested.';
+            } else {
+                const direction = diffAmount > 0 ? 'more' : 'less';
+                display.innerHTML = `Custom Tip is <span class="diff-amount">$${absAmount}</span> ${direction} than the suggested.`;
+            }
             display.classList.add('show');
         }
         
@@ -729,7 +745,7 @@
             setError(subtotalInput, subtotalError, null);
             
             if (value === '') {
-                totalInput.value = '';
+                setInputValue(totalInput, '');
                 clearTips();
                 updateCustomTipInfo();
                 updateSplitBill();
@@ -739,7 +755,7 @@
             
             const subtotal = validation.value;
             const total = subtotal * HST_RATE;
-            totalInput.value = total.toFixed(2);
+            setInputValue(totalInput, total.toFixed(2));
             
             updateTips(subtotal);
             updateCustomTipInfo();
@@ -764,7 +780,7 @@
             setError(totalInput, totalError, null);
             
             if (value === '') {
-                subtotalInput.value = '';
+                setInputValue(subtotalInput, '');
                 clearTips();
                 updateCustomTipInfo();
                 updateSplitBill();
@@ -774,7 +790,7 @@
             
             const total = validation.value;
             const subtotal = total / HST_RATE;
-            subtotalInput.value = subtotal.toFixed(2);
+            setInputValue(subtotalInput, subtotal.toFixed(2));
             
             updateTips(subtotal);
             updateCustomTipInfo();
@@ -843,7 +859,11 @@
             const paidField = row.querySelector('.person-paid');
             const errorMessages = row.querySelectorAll('.person-error');
             
-            nameField.addEventListener('input', updateSplitBill);
+            nameField.addEventListener('input', () => {
+                const clean = nameField.value.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 20);
+                if (clean !== nameField.value) nameField.value = clean;
+                updateSplitBill();
+            });
             
             subtotalField.addEventListener('input', () => {
                 filterNumericInput(subtotalField);
@@ -890,6 +910,72 @@
             const owingField = row.querySelector('.person-owing');
             owingField.value = '';
             owingField.parentElement.querySelector('.currency-symbol').textContent = '$';
+        }
+        
+        function planTransfers(debtors, creditors) {
+            const SMALL = 500;
+            const BUDGET = 100000;
+            let nodes = 0;
+            const memo = new Map();
+            
+            function greedy() {
+                const d = debtors.map(x => ({ ...x })).sort((a, b) => b.amount - a.amount);
+                const c = creditors.map(x => ({ ...x })).sort((a, b) => b.amount - a.amount);
+                const result = [];
+                let i = 0, j = 0;
+                while (i < d.length && j < c.length) {
+                    const amount = Math.min(d[i].amount, c[j].amount);
+                    if (amount > 0) result.push({ from: d[i], to: c[j], amount });
+                    d[i].amount -= amount;
+                    c[j].amount -= amount;
+                    if (d[i].amount === 0) i++;
+                    if (c[j].amount === 0) j++;
+                }
+                return result;
+            }
+            
+            function better(a, b) {
+                if (!b) return true;
+                if (a.small !== b.small) return a.small < b.small;
+                return a.total < b.total;
+            }
+            
+            function search(ds, cs) {
+                if (ds.length === 0) return { transfers: [], small: 0, total: 0 };
+                if (cs.length === 0 || ++nodes > BUDGET) return null;
+                const key = ds.map(d => d.idx + ':' + d.amount).sort().join(',') + '|' +
+                    cs.map(c => c.idx + ':' + c.amount).sort().join(',');
+                if (memo.has(key)) return memo.get(key);
+                let best = null;
+                const d = ds[0];
+                for (let j = 0; j < cs.length; j++) {
+                    const c = cs[j];
+                    const amount = Math.min(d.amount, c.amount);
+                    const nextDs = ds.slice(1);
+                    if (d.amount > amount) nextDs.push({ idx: d.idx, name: d.name, amount: d.amount - amount });
+                    const nextCs = cs.filter((_, x) => x !== j);
+                    if (c.amount > amount) nextCs.push({ idx: c.idx, name: c.name, amount: c.amount - amount });
+                    const sub = search(nextDs, nextCs);
+                    if (sub === null) return null;
+                    const candidate = {
+                        transfers: [{ from: d, to: c, amount }, ...sub.transfers],
+                        small: sub.small + (amount < SMALL ? 1 : 0),
+                        total: sub.total + 1
+                    };
+                    if (better(candidate, best)) best = candidate;
+                }
+                memo.set(key, best);
+                return best;
+            }
+            
+            const best = search(debtors.map(d => ({ ...d })), creditors.map(c => ({ ...c })));
+            const list = best ? best.transfers : greedy();
+            const transfers = new Map();
+            list.forEach(t => {
+                if (!transfers.has(t.from.idx)) transfers.set(t.from.idx, []);
+                transfers.get(t.from.idx).push({ name: t.to.name, cents: t.amount });
+            });
+            return transfers;
         }
         
         function updateAmountOwing() {
@@ -969,22 +1055,10 @@
             if (netSum !== 0) return;
             
             const debtors = people.filter(p => p.hasSub && p.netCents > 0)
-                .map(p => ({ p, cents: p.netCents })).sort((a, b) => b.cents - a.cents);
+                .map(p => ({ idx: p.idx, name: p.name, amount: p.netCents }));
             const creditors = people.filter(p => p.hasSub && p.netCents < 0)
-                .map(p => ({ p, cents: -p.netCents })).sort((a, b) => b.cents - a.cents);
-            const transfers = new Map();
-            let i = 0, j = 0;
-            while (i < debtors.length && j < creditors.length) {
-                const amount = Math.min(debtors[i].cents, creditors[j].cents);
-                if (amount > 0) {
-                    if (!transfers.has(debtors[i].p.idx)) transfers.set(debtors[i].p.idx, []);
-                    transfers.get(debtors[i].p.idx).push({ name: creditors[j].p.name, cents: amount });
-                }
-                debtors[i].cents -= amount;
-                creditors[j].cents -= amount;
-                if (debtors[i].cents === 0) i++;
-                if (creditors[j].cents === 0) j++;
-            }
+                .map(p => ({ idx: p.idx, name: p.name, amount: -p.netCents }));
+            const transfers = planTransfers(debtors, creditors);
             
             people.forEach(p => {
                 if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
@@ -1093,9 +1167,14 @@
         
         document.querySelectorAll('.tip-box').forEach(box => {
             box.addEventListener('click', () => {
+                const wasSelected = box.classList.contains('selected');
                 document.querySelectorAll('.tip-box').forEach(b => b.classList.remove('selected'));
-                box.classList.add('selected');
-                selectedTipPercent = parseInt(box.dataset.percent, 10);
+                if (wasSelected) {
+                    selectedTipPercent = null;
+                } else {
+                    box.classList.add('selected');
+                    selectedTipPercent = parseInt(box.dataset.percent, 10);
+                }
                 updateDifference();
                 updateTotalPaidHighlight();
             });
