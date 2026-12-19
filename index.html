@@ -960,8 +960,6 @@
         let personCount = 0;
         let namesDuplicate = false;
         let billSnapshot = null;
-        let restoring = false;
-        const STORAGE_KEY = 'tipCalculatorBill';
         const undoStack = [];
         const redoStack = [];
         
@@ -1373,7 +1371,6 @@
             updatePaidValidation();
             document.getElementById('addPersonBtn').disabled = getPersonRows().length >= 20;
             document.getElementById('newBillBtn').disabled = !hasBillData();
-            saveBill();
         }
         
         function serializeBill() {
@@ -1390,11 +1387,6 @@
                     paid: row.querySelector('.person-paid').value
                 }))
             };
-        }
-        
-        function saveBill() {
-            if (restoring) return;
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeBill())); } catch (e) { /* storage unavailable */ }
         }
         
         function hasBillData() {
@@ -1422,7 +1414,6 @@
         }
         
         function restoreBill(state) {
-            restoring = true;
             resetBillUI();
             if (state.subtotal) setInputValue(subtotalInput, state.subtotal);
             else if (state.total) setInputValue(totalInput, state.total);
@@ -1434,20 +1425,9 @@
             (state.persons || []).forEach(p => addPersonRow(p));
             document.getElementById('splitBillContent').style.display = state.splitOpen ? 'block' : 'none';
             personCount = Math.max(personCount, state.personCount || 0);
-            restoring = false;
             if (state.subtotal) handleSubtotalInput();
             else if (state.total) handleTotalInput();
             else updateSplitBill();
-        }
-        
-        function loadBill() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return;
-                const state = JSON.parse(raw);
-                if (!state || (!state.subtotal && !state.total && !(state.persons || []).length)) return;
-                restoreBill(state);
-            } catch (e) { /* storage unavailable or corrupt */ }
         }
         
         function updateBackButton() {
@@ -1549,7 +1529,6 @@
         attachCurrencyFormat(subtotalInput);
         attachCurrencyFormat(totalInput);
         attachCurrencyFormat(customTipInput);
-        loadBill();
     </script>
 </body>
 </html>
