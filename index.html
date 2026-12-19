@@ -187,7 +187,7 @@
         
         .total-paid-highlight {
             margin-top: 16px;
-            padding: 14px;
+            padding: 10px 14px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             border-radius: 12px;
             text-align: center;
@@ -199,6 +199,13 @@
             display: block;
         }
         
+        .total-paid-main {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 10px;
+        }
+        
         .total-paid-label {
             font-size: 13px;
             font-weight: 600;
@@ -208,15 +215,14 @@
         }
         
         .total-paid-amount {
-            font-size: 30px;
+            font-size: 24px;
             font-weight: 800;
-            display: block;
-            margin: 4px 0;
         }
         
         .total-paid-info {
-            font-size: 12px;
+            font-size: 11px;
             opacity: 0.85;
+            margin-top: 2px;
         }
         
         .difference-display {
@@ -330,8 +336,10 @@
         </div>
         
         <div class="total-paid-highlight" id="totalPaidHighlight">
-            <div class="total-paid-label">Total Paid</div>
-            <div class="total-paid-amount" id="highlightTotalPaid">$0.00</div>
+            <div class="total-paid-main">
+                <span class="total-paid-label">Total Paid</span>
+                <span class="total-paid-amount" id="highlightTotalPaid">$0.00</span>
+            </div>
             <div class="total-paid-info" id="totalPaidInfo"></div>
         </div>
         
