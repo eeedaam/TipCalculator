@@ -252,10 +252,12 @@
         
         .progress-track {
             position: relative;
-            height: 26px;
+            width: 88%;
+            max-width: 320px;
+            min-height: 22px;
+            margin: 0 auto 10px;
             background: #9ca3af;
-            border-radius: 13px;
-            margin-bottom: 12px;
+            border-radius: 11px;
             display: none;
         }
         
@@ -268,17 +270,30 @@
             left: 0;
             top: 0;
             bottom: 0;
-            border-radius: 13px;
+            border-radius: 11px;
             transition: width 0.3s ease;
-            max-width: 106%;
         }
         
-        .progress-fill.under, .progress-fill.over {
-            background: linear-gradient(90deg, #f87171, #dc2626);
+        .progress-fill.red {
+            background: linear-gradient(90deg, #f87171, #dc2626, #f87171);
+            background-size: 200% 100%;
+            animation: gradient-wave 3s linear infinite;
         }
         
-        .progress-fill.match {
+        .progress-fill.blue {
             background: linear-gradient(90deg, #60a5fa, #2563eb);
+        }
+        
+        .progress-over {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            border-left: 2px dashed rgba(255, 255, 255, 0.9);
+            border-radius: 0 11px 11px 0;
+            display: none;
+            pointer-events: none;
         }
         
         .progress-text {
@@ -287,13 +302,48 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            height: 100%;
-            font-size: 12px;
+            font-size: 10px;
             font-weight: 700;
             color: #fff;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-            padding: 0 8px;
+            padding: 4px 8px;
             text-align: center;
+            line-height: 1.3;
+        }
+        
+        @keyframes gradient-wave {
+            from { background-position: 200% 50%; }
+            to { background-position: 0% 50%; }
+        }
+        
+        .person-block {
+            margin-bottom: 8px;
+        }
+        
+        .person-block .person-row {
+            margin-bottom: 0;
+        }
+        
+        .transfer-instructions {
+            display: none;
+            margin-top: 3px;
+            font-size: 11px;
+            color: #888;
+            line-height: 1.5;
+        }
+        
+        .transfer-instructions.show {
+            display: block;
+        }
+        
+        .transfer-name {
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .transfer-amount {
+            color: #16a34a;
+            font-weight: 700;
         }
         
         .split-bill-section {
@@ -480,7 +530,13 @@
             <div id="splitBillContent" style="display: none; margin-top: 12px;">
                 <div class="progress-track" id="progressTrack">
                     <div class="progress-fill" id="progressFill"></div>
+                    <div class="progress-over" id="progressOver"></div>
                     <div class="progress-text" id="progressText"></div>
+                </div>
+                <div class="progress-track" id="paidProgressTrack">
+                    <div class="progress-fill" id="paidProgressFill"></div>
+                    <div class="progress-over" id="paidProgressOver"></div>
+                    <div class="progress-text" id="paidProgressText"></div>
                 </div>
                 <div id="personsContainer"></div>
                 <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
@@ -613,7 +669,7 @@
                 document.getElementById('totalPaidInfo').textContent = `(incl. tax and ${result.source})`;
                 highlight.classList.add('show');
             }
-            updatePaidValidation();
+            updateSplitBill();
         }
         
         function updatePaidValidation() {
@@ -623,7 +679,7 @@
                 rows.forEach(row => row.querySelector('.person-paid').classList.remove('error'));
                 return;
             }
-            const over = getTotalPaidSum() > result.amount + 0.005;
+            const over = getTotalPaidSumCents() > Math.round(result.amount * 100);
             rows.forEach(row => {
                 const paidField = row.querySelector('.person-paid');
                 if (over && paidField.value !== '') {
@@ -745,42 +801,49 @@
         function addPersonRow() {
             personCount++;
             const container = document.getElementById('personsContainer');
-            const row = document.createElement('div');
-            row.className = 'person-row';
-            row.innerHTML = `
-                <div class="person-field person-name-field">
-                    <label>Name</label>
-                    <input type="text" class="person-name-input" value="Person ${personCount}" autocomplete="off" maxlength="20">
-                </div>
-                <div class="person-field">
-                    <label>Subtotal</label>
-                    <div class="input-wrapper">
-                        <span class="currency-symbol">$</span>
-                        <input type="text" class="person-subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+            const block = document.createElement('div');
+            block.className = 'person-block';
+            block.innerHTML = `
+                <div class="person-row">
+                    <div class="person-field person-name-field">
+                        <label>Name</label>
+                        <input type="text" class="person-name-input" value="Person ${personCount}" autocomplete="off" maxlength="20">
                     </div>
-                    <div class="error-message person-error"></div>
-                </div>
-                <div class="person-field">
-                    <label>Amount Paid</label>
-                    <div class="input-wrapper">
-                        <span class="currency-symbol">$</span>
-                        <input type="text" class="person-paid" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                    <div class="person-field">
+                        <label>Subtotal</label>
+                        <div class="input-wrapper">
+                            <span class="currency-symbol">$</span>
+                            <input type="text" class="person-subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                        </div>
+                        <div class="error-message person-error"></div>
                     </div>
-                    <div class="error-message person-error"></div>
-                </div>
-                <div class="person-field">
-                    <label>Amount Owing</label>
-                    <div class="input-wrapper">
-                        <span class="currency-symbol">$</span>
-                        <input type="text" class="person-owing owing-input" readonly placeholder="0.00" tabindex="-1">
+                    <div class="person-field">
+                        <label>Amount Paid</label>
+                        <div class="input-wrapper">
+                            <span class="currency-symbol">$</span>
+                            <input type="text" class="person-paid" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                        </div>
+                        <div class="error-message person-error"></div>
+                    </div>
+                    <div class="person-field">
+                        <label>Amount Owing</label>
+                        <div class="input-wrapper">
+                            <span class="currency-symbol">$</span>
+                            <input type="text" class="person-owing owing-input" readonly placeholder="0.00" tabindex="-1">
+                        </div>
                     </div>
                 </div>
+                <div class="transfer-instructions"></div>
             `;
-            container.appendChild(row);
+            container.appendChild(block);
+            const row = block.querySelector('.person-row');
             
+            const nameField = row.querySelector('.person-name-input');
             const subtotalField = row.querySelector('.person-subtotal');
             const paidField = row.querySelector('.person-paid');
             const errorMessages = row.querySelectorAll('.person-error');
+            
+            nameField.addEventListener('input', updateSplitBill);
             
             subtotalField.addEventListener('input', () => {
                 filterNumericInput(subtotalField);
@@ -797,13 +860,30 @@
             updateSplitBill();
         }
         
-        function getTotalPaidSum() {
+        function getPersonRows() {
+            return document.querySelectorAll('.person-row');
+        }
+        
+        function getTotalPaidSumCents() {
             let sum = 0;
-            document.querySelectorAll('.person-row').forEach(row => {
+            getPersonRows().forEach(row => {
                 const paid = parseFloat(row.querySelector('.person-paid').value);
-                if (!isNaN(paid) && paid > 0) sum += paid;
+                if (!isNaN(paid) && paid > 0) sum += Math.round(paid * 100);
             });
             return sum;
+        }
+        
+        function getSubtotalSumCents() {
+            let sum = 0;
+            getPersonRows().forEach(row => {
+                const s = parseFloat(row.querySelector('.person-subtotal').value);
+                if (!isNaN(s) && s > 0) sum += Math.round(s * 100);
+            });
+            return sum;
+        }
+        
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
         
         function clearOwingField(row) {
@@ -813,79 +893,189 @@
         }
         
         function updateAmountOwing() {
-            const billSubtotal = parseFloat(subtotalInput.value) || 0;
-            const rows = document.querySelectorAll('.person-row');
+            const billSub = parseFloat(subtotalInput.value) || 0;
+            const rows = getPersonRows();
+            document.querySelectorAll('.transfer-instructions').forEach(el => {
+                el.classList.remove('show');
+                el.innerHTML = '';
+            });
             
-            if (billSubtotal <= 0 || rows.length === 0) {
+            if (billSub <= 0 || rows.length === 0) {
                 rows.forEach(clearOwingField);
                 return;
             }
             
-            const totalPaid = getTotalPaidSum();
-            if (totalPaid <= 0) {
+            const paidSumCents = getTotalPaidSumCents();
+            const totalPaid = getCurrentTotalPaid();
+            const targetCents = totalPaid ? Math.round(totalPaid.amount * 100) : Math.round(billSub * HST_RATE * 100);
+            const gatePass = totalPaid ? paidSumCents === targetCents : paidSumCents >= targetCents;
+            
+            if (!gatePass || paidSumCents <= 0) {
                 rows.forEach(clearOwingField);
                 return;
             }
             
-            rows.forEach(row => {
-                const personSubtotal = parseFloat(row.querySelector('.person-subtotal').value);
-                const owingField = row.querySelector('.person-owing');
+            const billCents = Math.round(billSub * 100);
+            const subsMatch = getSubtotalSumCents() === billCents;
+            
+            const people = [];
+            rows.forEach((row, idx) => {
+                const sub = parseFloat(row.querySelector('.person-subtotal').value);
+                const paid = parseFloat(row.querySelector('.person-paid').value);
+                const nameInput = row.querySelector('.person-name-input');
+                const hasSub = !isNaN(sub) && sub > 0;
+                people.push({
+                    row, idx,
+                    name: nameInput.value.trim() || `Person ${idx + 1}`,
+                    hasSub,
+                    subCents: hasSub ? Math.round(sub * 100) : 0,
+                    paidCents: !isNaN(paid) && paid > 0 ? Math.round(paid * 100) : 0,
+                    shareCents: 0,
+                    netCents: 0
+                });
+            });
+            
+            people.forEach(p => {
+                if (p.hasSub) p.shareCents = Math.round((p.subCents / billCents) * paidSumCents);
+            });
+            
+            if (subsMatch) {
+                const residual = paidSumCents - people.reduce((s, p) => s + p.shareCents, 0);
+                if (residual !== 0) {
+                    let largest = people[0];
+                    people.forEach(p => { if (p.shareCents > largest.shareCents) largest = p; });
+                    largest.shareCents += residual;
+                }
+            }
+            
+            people.forEach(p => {
+                p.netCents = p.hasSub ? p.shareCents - p.paidCents : 0;
+                if (!p.hasSub) {
+                    clearOwingField(p.row);
+                    return;
+                }
+                const owingField = p.row.querySelector('.person-owing');
                 const prefix = owingField.parentElement.querySelector('.currency-symbol');
-                if (!isNaN(personSubtotal) && personSubtotal > 0) {
-                    const paid = parseFloat(row.querySelector('.person-paid').value) || 0;
-                    const share = (personSubtotal / billSubtotal) * totalPaid;
-                    const net = share - paid;
-                    if (net < -0.005) {
-                        prefix.textContent = '-$';
-                        owingField.value = Math.abs(net).toFixed(2);
-                    } else {
-                        prefix.textContent = '$';
-                        owingField.value = Math.max(net, 0).toFixed(2);
-                    }
+                if (p.netCents < 0) {
+                    prefix.textContent = '-$';
+                    owingField.value = (Math.abs(p.netCents) / 100).toFixed(2);
                 } else {
-                    clearOwingField(row);
+                    prefix.textContent = '$';
+                    owingField.value = (p.netCents / 100).toFixed(2);
+                }
+            });
+            
+            const netSum = people.reduce((s, p) => s + (p.hasSub ? p.netCents : 0), 0);
+            if (netSum !== 0) return;
+            
+            const debtors = people.filter(p => p.hasSub && p.netCents > 0)
+                .map(p => ({ p, cents: p.netCents })).sort((a, b) => b.cents - a.cents);
+            const creditors = people.filter(p => p.hasSub && p.netCents < 0)
+                .map(p => ({ p, cents: -p.netCents })).sort((a, b) => b.cents - a.cents);
+            const transfers = new Map();
+            let i = 0, j = 0;
+            while (i < debtors.length && j < creditors.length) {
+                const amount = Math.min(debtors[i].cents, creditors[j].cents);
+                if (amount > 0) {
+                    if (!transfers.has(debtors[i].p.idx)) transfers.set(debtors[i].p.idx, []);
+                    transfers.get(debtors[i].p.idx).push({ name: creditors[j].p.name, cents: amount });
+                }
+                debtors[i].cents -= amount;
+                creditors[j].cents -= amount;
+                if (debtors[i].cents === 0) i++;
+                if (creditors[j].cents === 0) j++;
+            }
+            
+            people.forEach(p => {
+                if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
+                    const instr = p.row.closest('.person-block').querySelector('.transfer-instructions');
+                    instr.innerHTML = transfers.get(p.idx).map(t =>
+                        `Transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${(t.cents / 100).toFixed(2)}</span>`
+                    ).join('<br>');
+                    instr.classList.add('show');
                 }
             });
         }
         
-        function updateProgressBar() {
-            const track = document.getElementById('progressTrack');
-            const billSubtotal = parseFloat(subtotalInput.value) || 0;
-            if (billSubtotal <= 0) {
-                track.classList.remove('show');
-                return;
-            }
-            track.classList.add('show');
+        function updateProgressBars() {
+            const fmt = c => (c / 100).toFixed(2);
+            const billSub = parseFloat(subtotalInput.value) || 0;
+            const billCents = Math.round(billSub * 100);
             
-            let sumSubtotals = 0;
-            document.querySelectorAll('.person-row').forEach(row => {
-                const s = parseFloat(row.querySelector('.person-subtotal').value);
-                if (!isNaN(s) && s > 0) sumSubtotals += s;
-            });
-            
-            const percentage = (sumSubtotals / billSubtotal) * 100;
-            const fill = document.getElementById('progressFill');
-            const text = document.getElementById('progressText');
-            
-            fill.style.width = percentage + '%';
-            
-            const matches = Math.abs(sumSubtotals - billSubtotal) < 0.005;
-            const over = sumSubtotals > billSubtotal + 0.005;
-            
-            if (matches) {
-                fill.className = 'progress-fill match';
-                text.textContent = `✓ Subtotals match bill ($${billSubtotal.toFixed(2)})`;
-            } else if (over) {
-                fill.className = 'progress-fill over';
-                text.textContent = `Over by $${(sumSubtotals - billSubtotal).toFixed(2)} ($${sumSubtotals.toFixed(2)} of $${billSubtotal.toFixed(2)})`;
+            const track1 = document.getElementById('progressTrack');
+            if (billCents <= 0) {
+                track1.classList.remove('show');
             } else {
-                fill.className = 'progress-fill under';
-                text.textContent = `Subtotals: $${sumSubtotals.toFixed(2)} of $${billSubtotal.toFixed(2)} (${Math.round(percentage)}%)`;
+                track1.classList.add('show');
+                const subSumCents = getSubtotalSumCents();
+                const fill1 = document.getElementById('progressFill');
+                const over1 = document.getElementById('progressOver');
+                const text1 = document.getElementById('progressText');
+                const capped1 = Math.min((subSumCents / billCents) * 100, 105);
+                fill1.style.width = capped1 + '%';
+                if (subSumCents === billCents) {
+                    fill1.className = 'progress-fill blue';
+                    over1.style.display = 'none';
+                    text1.textContent = '✓ Group Subtotals: Matches Bill Subtotal';
+                } else if (subSumCents > billCents) {
+                    fill1.className = 'progress-fill red';
+                    over1.style.display = 'block';
+                    over1.style.width = (capped1 - 100) + '%';
+                    text1.textContent = `Group Subtotals: Over by $${fmt(subSumCents - billCents)} ($${fmt(subSumCents)} of $${fmt(billCents)})`;
+                } else {
+                    fill1.className = 'progress-fill red';
+                    over1.style.display = 'none';
+                    text1.textContent = `Group Subtotals: $${fmt(subSumCents)} of $${fmt(billCents)}`;
+                }
+            }
+            
+            const track2 = document.getElementById('paidProgressTrack');
+            const totalPaid = getCurrentTotalPaid();
+            const targetCents = totalPaid ? Math.round(totalPaid.amount * 100) : Math.round(billSub * HST_RATE * 100);
+            if (targetCents <= 0) {
+                track2.classList.remove('show');
+            } else {
+                track2.classList.add('show');
+                const paidSumCents = getTotalPaidSumCents();
+                const fill2 = document.getElementById('paidProgressFill');
+                const over2 = document.getElementById('paidProgressOver');
+                const text2 = document.getElementById('paidProgressText');
+                const capped2 = Math.min((paidSumCents / targetCents) * 100, 105);
+                fill2.style.width = capped2 + '%';
+                if (totalPaid) {
+                    if (paidSumCents === targetCents) {
+                        fill2.className = 'progress-fill blue';
+                        over2.style.display = 'none';
+                        text2.textContent = '✓ Group Amount Paid: Matches Total Paid';
+                    } else if (paidSumCents > targetCents) {
+                        fill2.className = 'progress-fill red';
+                        over2.style.display = 'block';
+                        over2.style.width = (capped2 - 100) + '%';
+                        text2.textContent = `Group Amount Paid: Over by $${fmt(paidSumCents - targetCents)} ($${fmt(paidSumCents)} of $${fmt(targetCents)})`;
+                    } else {
+                        fill2.className = 'progress-fill red';
+                        over2.style.display = 'none';
+                        text2.textContent = `Group Amount Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
+                    }
+                } else if (paidSumCents >= targetCents) {
+                    fill2.className = 'progress-fill blue';
+                    if (paidSumCents > targetCents) {
+                        over2.style.display = 'block';
+                        over2.style.width = (capped2 - 100) + '%';
+                    } else {
+                        over2.style.display = 'none';
+                    }
+                    text2.textContent = '✓ Group Amount Paid: >=Bill Total';
+                } else {
+                    fill2.className = 'progress-fill red';
+                    over2.style.display = 'none';
+                    text2.textContent = `Group Amount Paid: $${fmt(paidSumCents)} of $${fmt(targetCents)}`;
+                }
             }
         }
         
         function updateSplitBill() {
-            updateProgressBar();
+            updateProgressBars();
             updateAmountOwing();
             updatePaidValidation();
         }
