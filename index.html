@@ -1020,6 +1020,17 @@
                 const totalPaid = getCurrentTotalPaid();
                 const amount = totalPaid ? totalPaid.amount : parseMoney(subtotalInput.value) * HST_RATE;
                 if (amount > 0) {
+                    getPersonRows().forEach(otherRow => {
+                        if (otherRow === row) return;
+                        const otherPaid = otherRow.querySelector('.person-paid');
+                        setInputValue(otherPaid, '');
+                        otherPaid.classList.remove('error');
+                        const otherError = otherRow.querySelectorAll('.person-error')[1];
+                        if (otherError) {
+                            otherError.textContent = '';
+                            otherError.classList.remove('show');
+                        }
+                    });
                     setInputValue(paidField, addCommas(amount.toFixed(2)));
                     updateSplitBill();
                 }
