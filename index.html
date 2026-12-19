@@ -357,7 +357,7 @@
         }
         
         .transfer-amount {
-            color: #16a34a;
+            color: #667eea;
             font-weight: 700;
         }
         
@@ -415,6 +415,47 @@
             padding: 7px 8px !important;
         }
         
+        .paid-full-btn {
+            font-size: 9px;
+            padding: 1px 5px;
+            margin-left: 4px;
+            color: #667eea;
+            background: #f0f4ff;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        .delete-person-btn {
+            font-size: 10px;
+            padding: 1px 5px;
+            margin-left: 4px;
+            color: #ff4444;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        
+        #dupHint {
+            display: none;
+            color: #ff4444;
+            font-size: 11px;
+            margin: 2px 0 6px;
+        }
+        
+        .bill-footer {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        
+        .back-btn {
+            background: #f0f4ff;
+            color: #667eea;
+        }
+        
         .owing-input {
             background: #f8f9fa;
             color: #333;
@@ -422,7 +463,7 @@
         }
         
         .owing-input.negative {
-            color: #16a34a;
+            color: #667eea;
         }
         
         .person-error {
@@ -568,8 +609,14 @@
                     </div>
                 </div>
                 <div id="personsContainer"></div>
+                <p id="dupHint">Duplicate person name</p>
                 <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
             </div>
+        </div>
+        
+        <div class="bill-footer">
+            <button id="newBillBtn" class="split-bill-btn">New Bill</button>
+            <button id="backToBillBtn" class="split-bill-btn back-btn" style="display: none;">↩ Back to bill</button>
         </div>
     </div>
     
@@ -873,9 +920,13 @@
         }
         
         let personCount = 0;
+        let namesDuplicate = false;
+        let billSnapshot = null;
+        let restoring = false;
+        const STORAGE_KEY = 'tipCalculatorBill';
         
-        function addPersonRow() {
-            if (personCount >= 20) return;
+        function addPersonRow(data) {
+            if (getPersonRows().length >= 20 && !data) return;
             personCount++;
             const container = document.getElementById('personsContainer');
             const block = document.createElement('div');
@@ -883,7 +934,7 @@
             block.innerHTML = `
                 <div class="person-row">
                     <div class="person-field person-name-field">
-                        <label>Name</label>
+                        <label>Name <button type="button" class="delete-person-btn" aria-label="Remove person">✕</button></label>
                         <input type="text" class="person-name-input" value="Person ${personCount}" autocomplete="off" maxlength="20">
                     </div>
                     <div class="person-field">
@@ -895,7 +946,7 @@
                         <div class="error-message person-error"></div>
                     </div>
                     <div class="person-field">
-                        <label>Amount Paid</label>
+                        <label>Amount Paid <button type="button" class="paid-full-btn">Paid full</button></label>
                         <div class="input-wrapper">
                             <span class="currency-symbol">$</span>
                             <input type="text" class="person-paid" inputmode="decimal" placeholder="0.00" autocomplete="off">
@@ -920,6 +971,12 @@
             const paidField = row.querySelector('.person-paid');
             const errorMessages = row.querySelectorAll('.person-error');
             
+            if (data) {
+                if (data.name) nameField.value = data.name;
+                if (data.subtotal) setInputValue(subtotalField, data.subtotal);
+                if (data.paid) setInputValue(paidField, data.paid);
+            }
+            
             nameField.addEventListener('input', () => {
                 const clean = nameField.value.replace(/[^A-Za-z0-9 ]/g, '').slice(0, 20);
                 if (clean !== nameField.value) nameField.value = clean;
@@ -938,12 +995,21 @@
                 setError(paidField, errorMessages[1], validation.valid ? null : validation.message);
                 updateSplitBill();
             });
+            row.querySelector('.delete-person-btn').addEventListener('click', () => {
+                block.remove();
+                updateSplitBill();
+            });
+            row.querySelector('.paid-full-btn').addEventListener('click', () => {
+                const totalPaid = getCurrentTotalPaid();
+                const amount = totalPaid ? totalPaid.amount : parseMoney(subtotalInput.value) * HST_RATE;
+                if (amount > 0) {
+                    setInputValue(paidField, addCommas(amount.toFixed(2)));
+                    updateSplitBill();
+                }
+            });
             attachCurrencyFormat(subtotalField);
             attachCurrencyFormat(paidField);
             updateSplitBill();
-            if (personCount >= 20) {
-                document.getElementById('addPersonBtn').disabled = true;
-            }
         }
         
         function getPersonRows() {
@@ -1113,7 +1179,7 @@
                 const prefix = owingField.parentElement.querySelector('.currency-symbol');
                 if (p.netCents < 0) {
                     prefix.textContent = '-$';
-                    prefix.style.color = '#16a34a';
+                    prefix.style.color = '#667eea';
                     owingField.classList.add('negative');
                     owingField.value = formatNumber(Math.abs(p.netCents) / 100);
                 } else {
@@ -1125,7 +1191,7 @@
             });
             
             const netSum = people.reduce((s, p) => s + (p.hasSub ? p.netCents : 0), 0);
-            if (netSum !== 0) return;
+            if (netSum !== 0 || namesDuplicate) return;
             
             const debtors = people.filter(p => p.hasSub && p.netCents > 0)
                 .map(p => ({ idx: p.idx, name: p.name, amount: p.netCents }));
@@ -1224,10 +1290,101 @@
             }
         }
         
+        function validateNames() {
+            let dup = false;
+            const inputs = [...document.querySelectorAll('.person-name-input')];
+            inputs.forEach(i => {
+                const v = i.value.trim().toLowerCase();
+                const bad = v !== '' && inputs.some(o => o !== i && o.value.trim().toLowerCase() === v);
+                i.classList.toggle('error', bad);
+                if (bad) dup = true;
+            });
+            document.getElementById('dupHint').style.display = dup ? 'block' : 'none';
+            return dup;
+        }
+        
         function updateSplitBill() {
+            namesDuplicate = validateNames();
             updateProgressBars();
             updateAmountOwing();
             updatePaidValidation();
+            document.getElementById('addPersonBtn').disabled = getPersonRows().length >= 20;
+            saveBill();
+        }
+        
+        function serializeBill() {
+            return {
+                subtotal: subtotalInput.value,
+                total: totalInput.value,
+                customTip: customTipInput.value,
+                selectedTipPercent,
+                splitOpen: document.getElementById('splitBillContent').style.display === 'block',
+                personCount,
+                persons: [...getPersonRows()].map(row => ({
+                    name: row.querySelector('.person-name-input').value,
+                    subtotal: row.querySelector('.person-subtotal').value,
+                    paid: row.querySelector('.person-paid').value
+                }))
+            };
+        }
+        
+        function saveBill() {
+            if (restoring) return;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(serializeBill())); } catch (e) { /* storage unavailable */ }
+        }
+        
+        function hasBillData() {
+            if (parseMoney(subtotalInput.value) > 0 || parseMoney(totalInput.value) > 0 || parseMoney(customTipInput.value) > 0) return true;
+            if (selectedTipPercent) return true;
+            return [...getPersonRows()].some(row =>
+                parseMoney(row.querySelector('.person-subtotal').value) > 0 ||
+                parseMoney(row.querySelector('.person-paid').value) > 0);
+        }
+        
+        function resetBillUI() {
+            setInputValue(subtotalInput, '');
+            setInputValue(customTipInput, '');
+            selectedTipPercent = null;
+            document.querySelectorAll('.tip-box').forEach(b => b.classList.remove('selected'));
+            document.getElementById('personsContainer').innerHTML = '';
+            personCount = 0;
+            document.getElementById('splitBillContent').style.display = 'none';
+            document.querySelectorAll('.error-message').forEach(e => e.classList.remove('show'));
+            document.querySelectorAll('input.error').forEach(i => i.classList.remove('error'));
+            handleSubtotalInput();
+        }
+        
+        function restoreBill(state) {
+            restoring = true;
+            resetBillUI();
+            if (state.subtotal) setInputValue(subtotalInput, state.subtotal);
+            else if (state.total) setInputValue(totalInput, state.total);
+            if (state.customTip) setInputValue(customTipInput, state.customTip);
+            selectedTipPercent = state.selectedTipPercent || null;
+            document.querySelectorAll('.tip-box').forEach(b =>
+                b.classList.toggle('selected', parseInt(b.dataset.percent, 10) === selectedTipPercent));
+            personCount = 0;
+            (state.persons || []).forEach(p => addPersonRow(p));
+            document.getElementById('splitBillContent').style.display = state.splitOpen ? 'block' : 'none';
+            personCount = Math.max(personCount, state.personCount || 0);
+            restoring = false;
+            if (state.subtotal) handleSubtotalInput();
+            else if (state.total) handleTotalInput();
+            else updateSplitBill();
+        }
+        
+        function loadBill() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const state = JSON.parse(raw);
+                if (!state || (!state.subtotal && !state.total && !(state.persons || []).length)) return;
+                restoreBill(state);
+            } catch (e) { /* storage unavailable or corrupt */ }
+        }
+        
+        function updateBackButton() {
+            document.getElementById('backToBillBtn').style.display = billSnapshot ? 'block' : 'none';
         }
         
         document.getElementById('splitBillBtn').addEventListener('click', () => {
@@ -1240,7 +1397,21 @@
             updateSplitBill();
         });
         
-        document.getElementById('addPersonBtn').addEventListener('click', addPersonRow);
+        document.getElementById('addPersonBtn').addEventListener('click', () => addPersonRow());
+        
+        document.getElementById('newBillBtn').addEventListener('click', () => {
+            billSnapshot = hasBillData() ? serializeBill() : null;
+            resetBillUI();
+            updateBackButton();
+        });
+        
+        document.getElementById('backToBillBtn').addEventListener('click', () => {
+            if (!billSnapshot) return;
+            const snap = billSnapshot;
+            billSnapshot = null;
+            restoreBill(snap);
+            updateBackButton();
+        });
         
         document.querySelectorAll('.tip-box').forEach(box => {
             box.addEventListener('click', () => {
@@ -1263,6 +1434,7 @@
         attachCurrencyFormat(subtotalInput);
         attachCurrencyFormat(totalInput);
         attachCurrencyFormat(customTipInput);
+        loadBill();
     </script>
 </body>
 </html>
