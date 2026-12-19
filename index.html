@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tip Calculator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 500px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+        
+        .input-group {
+            margin-bottom: 25px;
+        }
+        
+        label {
+            display: block;
+            color: #555;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .input-wrapper {
+            position: relative;
+        }
+        
+        .currency-symbol {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #999;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        input[type="text"] {
+            width: 100%;
+            padding: 15px 15px 15px 35px;
+            font-size: 18px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            outline: none;
+            transition: border-color 0.3s;
+            -webkit-appearance: none;
+        }
+        
+        input[type="text"]:focus {
+            border-color: #667eea;
+        }
+        
+        input[type="text"].error {
+            border-color: #ff4444;
+        }
+        
+        .error-message {
+            color: #ff4444;
+            font-size: 13px;
+            margin-top: 5px;
+            display: none;
+        }
+        
+        .error-message.show {
+            display: block;
+        }
+        
+        .tips-section {
+            margin-top: 30px;
+            padding-top: 25px;
+            border-top: 2px solid #f0f0f0;
+        }
+        
+        .tips-section h2 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        
+        .tip-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        
+        .tip-percent {
+            font-weight: 600;
+            color: #667eea;
+        }
+        
+        .tip-amount {
+            color: #333;
+        }
+        
+        .tip-total {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .tip-manual-section {
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 2px solid #f0f0f0;
+        }
+        
+        .tip-manual-section h2 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        
+        .percent-display {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 10px;
+        }
+        
+        .percent-display label {
+            margin-bottom: 5px;
+        }
+        
+        .percent-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #667eea;
+        }
+        
+        @media (max-width: 480px) {
+            body {
+                padding: 10px;
+            }
+            
+            .container {
+                padding: 20px;
+            }
+            
+            h1 {
+                font-size: 24px;
+            }
+            
+            input[type="text"] {
+                font-size: 16px;
+                padding: 12px 12px 12px 32px;
+            }
+            
+            .currency-symbol {
+                font-size: 16px;
+                left: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧾 Tip Calculator</h1>
+        
+        <div class="input-group">
+            <label for="subtotal">Subtotal</label>
+            <div class="input-wrapper">
+                <span class="currency-symbol">$</span>
+                <input type="text" id="subtotal" inputmode="decimal" placeholder="0.00" autocomplete="off">
+            </div>
+            <div class="error-message" id="subtotal-error"></div>
+        </div>
+        
+        <div class="input-group">
+            <label for="total">Total (incl. 13% HST)</label>
+            <div class="input-wrapper">
+                <span class="currency-symbol">$</span>
+                <input type="text" id="total" inputmode="decimal" placeholder="0.00" autocomplete="off">
+            </div>
+            <div class="error-message" id="total-error"></div>
+        </div>
+        
+        <div class="tips-section">
+            <h2>Tip Suggestions</h2>
+            <div class="tip-row">
+                <span class="tip-percent">10%</span>
+                <span>
+                    <span class="tip-amount" id="tip10-amount">$0.00</span>
+                    <span class="tip-total"> | Total: <span id="tip10-total">$0.00</span></span>
+                </span>
+            </div>
+            <div class="tip-row">
+                <span class="tip-percent">12%</span>
+                <span>
+                    <span class="tip-amount" id="tip12-amount">$0.00</span>
+                    <span class="tip-total"> | Total: <span id="tip12-total">$0.00</span></span>
+                </span>
+            </div>
+            <div class="tip-row">
+                <span class="tip-percent">15%</span>
+                <span>
+                    <span class="tip-amount" id="tip15-amount">$0.00</span>
+                    <span class="tip-total"> | Total: <span id="tip15-total">$0.00</span></span>
+                </span>
+            </div>
+            <div class="tip-row">
+                <span class="tip-percent">18%</span>
+                <span>
+                    <span class="tip-amount" id="tip18-amount">$0.00</span>
+                    <span class="tip-total"> | Total: <span id="tip18-total">$0.00</span></span>
+                </span>
+            </div>
+        </div>
+        
+        <div class="tip-manual-section">
+            <h2>Custom Tip</h2>
+            <div class="input-group">
+                <label for="customTip">Tip Amount</label>
+                <div class="input-wrapper">
+                    <span class="currency-symbol">$</span>
+                    <input type="text" id="customTip" inputmode="decimal" placeholder="0.00" autocomplete="off">
+                </div>
+                <div class="error-message" id="customTip-error"></div>
+            </div>
+            <div class="percent-display">
+                <label>Tip Percentage</label>
+                <div class="percent-value" id="tipPercent">0.00%</div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const HST_RATE = 1.13;
+        const MAX_AMOUNT = 10000;
+        
+        const subtotalInput = document.getElementById('subtotal');
+        const totalInput = document.getElementById('total');
+        const customTipInput = document.getElementById('customTip');
+        
+        const subtotalError = document.getElementById('subtotal-error');
+        const totalError = document.getElementById('total-error');
+        const customTipError = document.getElementById('customTip-error');
+        
+        let isCalculating = false;
+        
+        function validateAmount(value, fieldName) {
+            if (value === '') return { valid: true, value: null };
+            
+            const num = parseFloat(value);
+            
+            if (isNaN(num)) {
+                return { valid: false, message: 'Please enter a valid number' };
+            }
+            
+            if (num < 0) {
+                return { valid: false, message: 'Amount cannot be negative' };
+            }
+            
+            if (num > MAX_AMOUNT) {
+                return { valid: false, message: `Amount cannot exceed $${MAX_AMOUNT.toLocaleString()}` };
+            }
+            
+            const decimals = value.split('.')[1];
+            if (decimals && decimals.length > 2) {
+                return { valid: false, message: 'Maximum 2 decimal places' };
+            }
+            
+            return { valid: true, value: num };
+        }
+        
+        function setError(input, errorDiv, message) {
+            if (message) {
+                input.classList.add('error');
+                errorDiv.textContent = message;
+                errorDiv.classList.add('show');
+            } else {
+                input.classList.remove('error');
+                errorDiv.classList.remove('show');
+            }
+        }
+        
+        function formatCurrency(num) {
+            return '$' + num.toFixed(2);
+        }
+        
+        function updateTips(subtotal) {
+            const tips = [0.10, 0.12, 0.15, 0.18];
+            tips.forEach(percent => {
+                const tipAmount = subtotal * percent;
+                const totalPaid = subtotal + tipAmount;
+                const percentNum = Math.round(percent * 100);
+                document.getElementById(`tip${percentNum}-amount`).textContent = formatCurrency(tipAmount);
+                document.getElementById(`tip${percentNum}-total`).textContent = formatCurrency(totalPaid);
+            });
+        }
+        
+        function clearTips() {
+            [10, 12, 15, 18].forEach(percent => {
+                document.getElementById(`tip${percent}-amount`).textContent = '$0.00';
+                document.getElementById(`tip${percent}-total`).textContent = '$0.00';
+            });
+        }
+        
+        function updateCustomTipPercent() {
+            const tipValue = parseFloat(customTipInput.value) || 0;
+            const subtotalValue = parseFloat(subtotalInput.value) || 0;
+            
+            if (subtotalValue > 0 && tipValue > 0) {
+                const percent = (tipValue / subtotalValue) * 100;
+                document.getElementById('tipPercent').textContent = percent.toFixed(2) + '%';
+            } else {
+                document.getElementById('tipPercent').textContent = '0.00%';
+            }
+        }
+        
+        function handleSubtotalInput() {
+            if (isCalculating) return;
+            isCalculating = true;
+            
+            const value = subtotalInput.value;
+            const validation = validateAmount(value, 'subtotal');
+            
+            if (!validation.valid) {
+                setError(subtotalInput, subtotalError, validation.message);
+                isCalculating = false;
+                return;
+            }
+            
+            setError(subtotalInput, subtotalError, null);
+            
+            if (value === '') {
+                totalInput.value = '';
+                clearTips();
+                updateCustomTipPercent();
+                isCalculating = false;
+                return;
+            }
+            
+            const subtotal = validation.value;
+            const total = subtotal * HST_RATE;
+            totalInput.value = total.toFixed(2);
+            
+            updateTips(subtotal);
+            updateCustomTipPercent();
+            isCalculating = false;
+        }
+        
+        function handleTotalInput() {
+            if (isCalculating) return;
+            isCalculating = true;
+            
+            const value = totalInput.value;
+            const validation = validateAmount(value, 'total');
+            
+            if (!validation.valid) {
+                setError(totalInput, totalError, validation.message);
+                isCalculating = false;
+                return;
+            }
+            
+            setError(totalInput, totalError, null);
+            
+            if (value === '') {
+                subtotalInput.value = '';
+                clearTips();
+                updateCustomTipPercent();
+                isCalculating = false;
+                return;
+            }
+            
+            const total = validation.value;
+            const subtotal = total / HST_RATE;
+            subtotalInput.value = subtotal.toFixed(2);
+            
+            updateTips(subtotal);
+            updateCustomTipPercent();
+            isCalculating = false;
+        }
+        
+        function handleCustomTipInput() {
+            const value = customTipInput.value;
+            const validation = validateAmount(value, 'customTip');
+            
+            if (!validation.valid) {
+                setError(customTipInput, customTipError, validation.message);
+                return;
+            }
+            
+            setError(customTipInput, customTipError, null);
+            updateCustomTipPercent();
+        }
+        
+        subtotalInput.addEventListener('input', handleSubtotalInput);
+        totalInput.addEventListener('input', handleTotalInput);
+        customTipInput.addEventListener('input', handleCustomTipInput);
+    </script>
+</body>
+</html>
