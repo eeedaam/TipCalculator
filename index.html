@@ -506,6 +506,23 @@
             cursor: not-allowed;
         }
         
+        .undo-redo-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        
+        .undo-redo-btn {
+            font-size: 11px;
+            padding: 4px 10px;
+            color: #667eea;
+            background: #f0f4ff;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
         @media (max-width: 400px) {
             .container {
                 padding: 16px;
@@ -628,6 +645,10 @@
                 <div id="personsContainer"></div>
                 <p id="dupHint">Duplicate person name</p>
                 <button id="addPersonBtn" class="add-person-btn">+ Add Person</button>
+                <div class="undo-redo-row" style="display: none;">
+                    <button id="undoBtn" class="undo-redo-btn" style="display: none;">↩ Undo</button>
+                    <button id="redoBtn" class="undo-redo-btn" style="display: none;">↪ Redo</button>
+                </div>
             </div>
         </div>
         
@@ -941,6 +962,8 @@
         let billSnapshot = null;
         let restoring = false;
         const STORAGE_KEY = 'tipCalculatorBill';
+        const undoStack = [];
+        const redoStack = [];
         
         function addPersonRow(data) {
             if (getPersonRows().length >= 20 && !data) return;
@@ -1018,7 +1041,14 @@
                 updateSplitBill();
             });
             row.querySelector('.delete-person-btn').addEventListener('click', () => {
+                const index = [...getPersonRows()].indexOf(row);
+                const personData = {
+                    name: nameField.value,
+                    subtotal: subtotalField.value,
+                    paid: paidField.value
+                };
                 block.remove();
+                recordDeletion(index, personData);
                 updateSplitBill();
             });
             row.querySelector('.paid-full-btn').addEventListener('click', () => {
@@ -1235,14 +1265,8 @@
             people.forEach(p => {
                 if (p.hasSub && p.netCents > 0 && transfers.has(p.idx)) {
                     const instr = p.row.closest('.person-block').querySelector('.transfer-instructions');
-                    const groups = new Map();
-                    transfers.get(p.idx).forEach(t => {
-                        if (!groups.has(t.name)) groups.set(t.name, []);
-                        groups.get(t.name).push(t.cents);
-                    });
-                    instr.innerHTML = [...groups.entries()].map(([name, amounts]) =>
-                        `<span class="transfer-name">${escapeHtml(name)}</span><br>` +
-                        amounts.map(c => `transfer <span class="transfer-amount">$${formatNumber(c / 100)}</span>`).join('<br>')
+                    instr.innerHTML = transfers.get(p.idx).map(t =>
+                        `<span class="transfer-name">${escapeHtml(p.name)}</span> transfer <span class="transfer-name">${escapeHtml(t.name)}</span> <span class="transfer-amount">$${formatNumber(t.cents / 100)}</span>.`
                     ).join('<br>');
                     instr.classList.add('show');
                 }
@@ -1388,6 +1412,9 @@
             document.querySelectorAll('.tip-box').forEach(b => b.classList.remove('selected'));
             document.getElementById('personsContainer').innerHTML = '';
             personCount = 0;
+            undoStack.length = 0;
+            redoStack.length = 0;
+            updateUndoRedoButtons();
             document.getElementById('splitBillContent').style.display = 'none';
             document.querySelectorAll('.error-message').forEach(e => e.classList.remove('show'));
             document.querySelectorAll('input.error').forEach(i => i.classList.remove('error'));
@@ -1427,6 +1454,52 @@
             document.getElementById('backToBillBtn').style.display = billSnapshot ? 'block' : 'none';
         }
         
+        function updateUndoRedoButtons() {
+            document.getElementById('undoBtn').style.display = undoStack.length > 0 ? 'inline-block' : 'none';
+            document.getElementById('redoBtn').style.display = redoStack.length > 0 ? 'inline-block' : 'none';
+            document.querySelector('.undo-redo-row').style.display = (undoStack.length > 0 || redoStack.length > 0) ? 'flex' : 'none';
+        }
+        
+        function recordDeletion(index, personData) {
+            undoStack.push({ index, personData });
+            if (undoStack.length > 20) undoStack.shift();
+            redoStack.length = 0;
+            updateUndoRedoButtons();
+        }
+        
+        function restoreDeletedPerson(action) {
+            addPersonRow(action.personData);
+            personCount--;
+            const container = document.getElementById('personsContainer');
+            const blocks = [...container.querySelectorAll('.person-block')];
+            const targetIndex = Math.min(action.index, blocks.length - 1);
+            if (targetIndex < blocks.length - 1) {
+                container.insertBefore(blocks[blocks.length - 1], blocks[targetIndex]);
+            }
+        }
+        
+        function undoDelete() {
+            const action = undoStack.pop();
+            if (!action) return;
+            redoStack.push(action);
+            restoreDeletedPerson(action);
+            updateSplitBill();
+            updateUndoRedoButtons();
+        }
+        
+        function redoDelete() {
+            const action = redoStack.pop();
+            if (!action) return;
+            const rows = [...getPersonRows()];
+            const row = rows[Math.min(action.index, rows.length - 1)];
+            if (row) {
+                row.closest('.person-block').remove();
+                undoStack.push(action);
+            }
+            updateSplitBill();
+            updateUndoRedoButtons();
+        }
+        
         document.getElementById('splitBillBtn').addEventListener('click', () => {
             const content = document.getElementById('splitBillContent');
             content.style.display = content.style.display === 'none' ? 'block' : 'none';
@@ -1438,6 +1511,8 @@
         });
         
         document.getElementById('addPersonBtn').addEventListener('click', () => addPersonRow());
+        document.getElementById('undoBtn').addEventListener('click', undoDelete);
+        document.getElementById('redoBtn').addEventListener('click', redoDelete);
         
         document.getElementById('newBillBtn').addEventListener('click', () => {
             billSnapshot = hasBillData() ? serializeBill() : null;
